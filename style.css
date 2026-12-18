@@ -6,3 +6,5 @@
 
 /* Editable HEX values for generated spot inks */
 .ink-hex{width:82px;min-width:0;padding:7px 5px;border:1px solid var(--line);background:#fff;color:var(--ink);font:10px ui-monospace,SFMono-Regular,Consolas,monospace;text-transform:uppercase;text-align:center;border-radius:2px}.ink-hex:focus{outline:1px solid var(--gold);border-color:var(--gold)}.ink-row input[type=color]{width:30px;height:30px;padding:2px;border:1px solid var(--line);background:#fff;cursor:pointer}
+
+.base-color-control{display:flex;align-items:center;gap:9px;margin:18px 0;padding:12px;border:1px solid var(--line);background:#fff}.base-color-control>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}.base-color-control strong{font-size:11px}.base-color-control small{font-size:9px;line-height:1.45;color:var(--muted)}.base-color-control input[type=color]{width:34px;height:34px;padding:2px;border:1px solid var(--line);background:#fff;cursor:pointer}.base-color-control .ink-hex{width:84px}
