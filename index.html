@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f1e9">
+  <title>PAINT BY LAYER</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./">PAINT BY LAYER<span>PNG LAYER NUMBERING STUDIO</span></a>
+    <div class="top-actions">
+      <button id="resetBtn" class="button ghost" type="button">Clear project</button>
+      <button id="exportBtn" class="button dark" type="button" disabled>Export numbered PNG</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">YOUR LAYERS. YOUR NUMBERS.</p>
+      <h1>Turn your PNG layers<br><em>into a paint guide.</em></h1>
+      <p class="intro-copy">Upload your own transparent PNG layers. Each PNG becomes one numbered color area while keeping its original shape and position.</p>
+    </section>
+
+    <section class="workspace">
+      <aside class="sidebar">
+        <div class="section-head">
+          <div><p class="eyebrow">01 / SOURCE FILES</p><h2>Your layers</h2></div>
+          <span id="layerCount" class="count">0 LAYERS</span>
+        </div>
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <span class="upload-icon">＋</span>
+          <strong>Upload PNG layers</strong>
+          <span>Choose multiple transparent PNG files</span>
+          <small>Tip: use the same canvas size and alignment for every layer.</small>
+          <input id="fileInput" type="file" accept="image/png" multiple>
+        </label>
+        <div class="layer-toolbar">
+          <span>DETECTED LAYERS</span>
+          <button id="showAllBtn" class="text-button" type="button" disabled>Show all</button>
+        </div>
+        <div id="layersList" class="layers-list">
+          <div class="empty-state">Your uploaded PNG layers will appear here.</div>
+        </div>
+        <div class="note">
+          <strong>How numbering works</strong>
+          <p>One uploaded PNG = one number and one color swatch. If a PNG has separate islands, they still share the same number.</p>
+        </div>
+      </aside>
+
+      <section class="preview-panel">
+        <div class="preview-header">
+          <div><p class="eyebrow">02 / CANVAS PREVIEW</p><h2 id="previewTitle">Your artwork</h2></div>
+          <div class="view-switch" role="group" aria-label="Preview mode">
+            <button class="view-btn active" data-view="color" type="button">Color</button>
+            <button class="view-btn" data-view="numbered" type="button">Numbered</button>
+            <button class="view-btn" data-view="layers" type="button">Layers</button>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="canvasWrap">
+          <div class="canvas-empty">
+            <div class="canvas-mark">PBL</div>
+            <strong>Your canvas is waiting</strong>
+            <span>Upload PNG layers to build your paint-by-layer guide.</span>
+          </div>
+          <canvas id="previewCanvas" aria-label="Artwork preview"></canvas>
+        </div>
+        <div class="canvas-footer">
+          <span id="canvasInfo">NO ARTWORK LOADED</span>
+          <span>TRANSPARENT PNG LAYERS</span>
+        </div>
+        <div class="export-strip">
+          <div><strong>Ready to paint?</strong><span>Export the numbered template or save your original composite.</span></div>
+          <div class="export-buttons">
+            <button id="exportCompositeBtn" class="button light" type="button" disabled>Export color PNG</button>
+            <button id="exportGuideBtn" class="button light" type="button" disabled>Export color guide</button>
+          </div>
+        </div>
+      </section>
+    </section>
+    <footer><span>PAINT BY LAYER</span><span>MADE FOR YOUR ORIGINAL PNG LAYERS</span></footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
