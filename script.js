@@ -39,8 +39,39 @@
   function paintAutoComposite(inks){const out=autoCtx.createImageData(auto.width,auto.height),d=out.data,base=hexRgb(auto.baseColor);for(let p=0;p<auto.width*auto.height;p++){const i=p*4;d[i]=base[0];d[i+1]=base[1];d[i+2]=base[2];d[i+3]=255;for(const ink of inks){if(ink.mask[p]){const c=hexRgb(ink.color);d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];break}}}autoCtx.putImageData(out,0,0)}
   function largestRegionPoint(mask){const w=auto.width,h=auto.height,n=w*h,seen=new Uint8Array(n),queue=new Int32Array(n);let best=null,bestSize=0;for(let p=0;p<n;p++){if(!mask[p]||seen[p])continue;let a=0,b=0,sx=0,sy=0;queue[b++]=p;seen[p]=1;while(a<b){const z=queue[a++],x=z%w,y=(z/w)|0;sx+=x;sy+=y;for(const v of [z-1,z+1,z-w,z+w]){if(v<0||v>=n)continue;const vx=v%w,vy=(v/w)|0;if(Math.abs(vx-x)+Math.abs(vy-y)!==1)continue;if(mask[v]&&!seen[v]){seen[v]=1;queue[b++]=v}}}if(b>bestSize){bestSize=b;best=[sx/b,sy/b]}}return best}
   function drawStageBoundaries(inks,segmented){autoCtx.lineJoin="round";autoCtx.lineCap="round";inks.forEach(ink=>{const pathText=traceMask(ink.mask,auto.width,auto.height);if(!pathText)return;autoCtx.strokeStyle=segmented?"rgba(20,19,16,.78)":"#171713";autoCtx.lineWidth=segmented?Math.max(1.5,Math.min(auto.width,auto.height)/700):1;try{autoCtx.stroke(new Path2D(pathText))}catch(e){}})}
-  function renderAuto(){if(!auto.processed)return;autoCanvas.width=auto.width;autoCanvas.height=auto.height;autoCanvas.classList.add("ready");$("autoEmpty").hidden=true;autoCtx.clearRect(0,0,auto.width,auto.height);const stage=auto.stage||"quantized",inks=activeStageInks();if(stage==="tracing"||stage==="segmentation"){autoCtx.fillStyle=auto.baseColor;autoCtx.fillRect(0,0,auto.width,auto.height);drawStageBoundaries(inks,stage==="segmentation")}else{paintAutoComposite(auto.inks.filter(v=>v.visible));if(auto.view==="separations"&&stage!=="final"&&stage!=="placement"){const out=autoCtx.createImageData(auto.width,auto.height),d=out.data;for(let p=0;p<auto.width*auto.height;p++){if(auto.inks.some(v=>v.visible&&v.mask[p])){const i=p*4;d[i]=25;d[i+1]=25;d[i+2]=23;d[i+3]=255}}autoCtx.putImageData(out,0,0)}if(stage==="placement"){inks.forEach((ink,i)=>{const point=largestRegionPoint(ink.mask);if(!point)return;const x=point[0],y=point[1],r=Math.max(9,Math.min(18,Math.min(auto.width,auto.height)/32));autoCtx.beginPath();autoCtx.arc(x,y,r,0,Math.PI*2);autoCtx.fillStyle="#fff";autoCtx.fill();autoCtx.lineWidth=2;autoCtx.strokeStyle=ink.color;autoCtx.stroke();autoCtx.fillStyle="#171713";autoCtx.font="bold "+Math.max(9,r)+"px Arial";autoCtx.textAlign="center";autoCtx.textBaseline="middle";autoCtx.fillText(String(auto.inks.indexOf(ink)+1),x,y)}})}}
-  $("autoPreviewTitle").textContent=stageNames[stage]||"Your separated artwork";$("stageDescription").textContent=stageDescriptions[stage]||stageDescriptions.quantized;$("autoCanvasInfo").textContent=auto.width+" × "+auto.height+" PX / "+auto.inks.length+" INKS";}
+  function renderAuto(){
+    if(!auto.processed)return;
+    autoCanvas.width=auto.width;autoCanvas.height=auto.height;autoCanvas.classList.add("ready");$("autoEmpty").hidden=true;
+    autoCtx.clearRect(0,0,auto.width,auto.height);
+    const stage=auto.stage||"quantized",inks=activeStageInks();
+    if(stage==="tracing"||stage==="segmentation"){
+      autoCtx.fillStyle=auto.baseColor;autoCtx.fillRect(0,0,auto.width,auto.height);
+      drawStageBoundaries(inks,stage==="segmentation");
+    }else{
+      paintAutoComposite(auto.inks.filter(v=>v.visible));
+      if(auto.view==="separations"&&stage!=="final"&&stage!=="placement"){
+        const out=autoCtx.createImageData(auto.width,auto.height),d=out.data;
+        for(let p=0;p<auto.width*auto.height;p++){
+          if(auto.inks.some(v=>v.visible&&v.mask[p])){const i=p*4;d[i]=25;d[i+1]=25;d[i+2]=23;d[i+3]=255}
+        }
+        autoCtx.putImageData(out,0,0);
+      }
+      if(stage==="placement"){
+        inks.forEach(ink=>{
+          const point=largestRegionPoint(ink.mask);if(!point)return;
+          const x=point[0],y=point[1],radius=Math.max(9,Math.min(18,Math.min(auto.width,auto.height)/32));
+          autoCtx.beginPath();autoCtx.arc(x,y,radius,0,Math.PI*2);autoCtx.fillStyle="#fff";autoCtx.fill();
+          autoCtx.lineWidth=2;autoCtx.strokeStyle=ink.color;autoCtx.stroke();
+          autoCtx.fillStyle="#171713";autoCtx.font="bold "+Math.max(9,radius)+"px Arial";
+          autoCtx.textAlign="center";autoCtx.textBaseline="middle";
+          autoCtx.fillText(String(auto.inks.indexOf(ink)+1),x,y);
+        });
+      }
+    }
+    $("autoPreviewTitle").textContent=stageNames[stage]||"Your separated artwork";
+    $("stageDescription").textContent=stageDescriptions[stage]||stageDescriptions.quantized;
+    $("autoCanvasInfo").textContent=auto.width+" × "+auto.height+" PX / "+auto.inks.length+" INKS";
+  }
   function hexRgb(hex){return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]}
   function refreshStageInkFilter(){const select=$("stageInkFilter"),value=select.value;select.innerHTML='<option value="all">All inks</option>'+auto.inks.map((ink,i)=>'<option value="'+i+'">Ink '+String(i+1).padStart(2,"0")+'</option>').join("");if([...select.options].some(o=>o.value===value))select.value=value}
   function exportAutoPng(){const previous=auto.stage,previousView=auto.view;auto.stage="final";auto.view="composite";renderAuto();autoCanvas.toBlob(blob=>{if(blob)downloadBlob(blob,"paint-by-layer-final-output.png");else alert("Could not export PNG.");auto.stage=previous;auto.view=previousView;renderAuto()},"image/png")}
@@ -48,7 +79,7 @@
   function exportAutoSvgs(){auto.inks.forEach((ink,i)=>{const paths=traceMask(ink.mask,auto.width,auto.height);downloadBlob(new Blob([svgDoc(paths,auto.width,auto.height,"#000000","Ink "+(i+1)+" film positive")],{type:"image/svg+xml"}),"ink-"+String(i+1).padStart(2,"0")+"-film-positive.svg")})}
   function exportCompositeSvg(){let body='<rect width="100%" height="100%" fill="'+auto.baseColor+'"/>';auto.inks.forEach(ink=>{if(!ink.visible)return;body+='<path fill="'+ink.color+'" fill-rule="evenodd" d="'+traceMask(ink.mask,auto.width,auto.height)+'"/>'});const svg='<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+auto.width+'" height="'+auto.height+'" viewBox="0 0 '+auto.width+' '+auto.height+'">'+body+"</svg>";downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-combined.svg")}
   $("exportBtn").addEventListener("click",()=>downloadCanvas(numberedManual(),"paint-by-layer-numbered.png"));$("exportCompositeBtn").addEventListener("click",()=>downloadCanvas(compositeManual(),"paint-by-layer-color.png"));$("exportGuideBtn").addEventListener("click",()=>downloadCanvas(guideCanvas(),"paint-by-layer-color-guide.png"));$("exportManualSvgBtn").addEventListener("click",exportManualSvgs);$("showAllBtn").addEventListener("click",()=>{state.layers.forEach(l=>l.visible=true);renderList();renderManual()});
-  $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=state.height=0;state.reference=null;fileInput.value="";$("referenceInput").value="";$("referenceStatus").textContent="Not added. This image will not be numbered.";renderList();renderManual();auto.image=null;auto.inks=[];auto.processed=false;$("autoFileInput").value="";$("separateBtn").disabled=true;$("exportAllSvgBtn").disabled=true;$("exportCompositeSvgBtn").disabled=true;$("exportPngBtn").disabled=true;$("exportPaletteBtn").disabled=true;$("autoCanvas").classList.remove("ready");$("autoEmpty").hidden=false;$("autoInkList").innerHTML='<p class="empty-state">Your separated colors will appear here.</p>';$("autoInkCount").textContent="0 INKS";$("autoCanvasInfo").textContent="NO IMAGE LOADED"});
+  $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=state.height=0;state.reference=null;$("fileInput").value="";$("referenceInput").value="";$("referenceStatus").textContent="Not added. This image will not be numbered.";renderList();renderManual();auto.image=null;auto.inks=[];auto.processed=false;$("autoFileInput").value="";$("separateBtn").disabled=true;$("exportAllSvgBtn").disabled=true;$("exportCompositeSvgBtn").disabled=true;$("exportPngBtn").disabled=true;$("exportPaletteBtn").disabled=true;$("autoCanvas").classList.remove("ready");$("autoEmpty").hidden=false;$("autoInkList").innerHTML='<p class="empty-state">Your separated colors will appear here.</p>';$("autoInkCount").textContent="0 INKS";$("autoCanvasInfo").textContent="NO IMAGE LOADED"});
   $("fileInput").addEventListener("change",e=>addFiles(e.target.files));$("referenceInput").addEventListener("change",e=>addReference(e.target.files[0]));document.querySelectorAll(".view-btn").forEach(b=>b.addEventListener("click",()=>{state.view=b.dataset.view;document.querySelectorAll(".view-btn").forEach(x=>x.classList.toggle("active",x===b));renderManual()}));
   $("inkCount").addEventListener("input",e=>$("inkCountValue").textContent=e.target.value+" inks");$("speckleSize").addEventListener("input",e=>$("speckleValue").textContent=e.target.value+" px");
   $("chooseAutoImage").addEventListener("click",()=>{$("autoFileInput").click()});
