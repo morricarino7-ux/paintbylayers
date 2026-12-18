@@ -24,7 +24,7 @@
   }
   async function addReference(file) {
     if (!file) return;
-    if (!(file.type === "image/jpeg" || /\\.jpe?g$/i.test(file.name))) { alert("Please choose a JPG or JPEG reference image."); return; }
+    if (!(file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name))) { alert("Please choose a JPG or JPEG reference image."); return; }
     try { state.reference = await loadImage(file); $("referenceStatus").textContent = "Added: " + file.name + " (reference only)"; render(); }
     catch (e) { alert(e.message); }
   }
