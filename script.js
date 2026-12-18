@@ -42,42 +42,81 @@
   function buildFacetMap(){
     const w=auto.width,h=auto.height,n=w*h,base=auto.inks.length;
     const labels=new Int16Array(n);labels.fill(base);
-    // Build the initial label map from the existing ink masks.
+    // The original separated ink masks remain the only color source.
     for(let i=0;i<auto.inks.length;i++){
       const mask=auto.inks[i].mask;
       for(let p=0;p<n;p++)if(mask[p])labels[p]=i;
     }
     const strength=Number($("facetReduction").value||3);
-    const minArea=Math.max(4,Math.floor(n*strength/10000));
-    const queue=new Int32Array(n);
-    // Two in-place passes. Reuse one visited map and the component queue;
-    // never allocate a full-image array for every tiny region.
-    for(let pass=0;pass<2;pass++){
-      const seen=new Uint8Array(n);
-      let merged=0;
-      for(let start=0;start<n;start++){
-        if(seen[start])continue;
-        const label=labels[start];let head=0,tail=0;
-        queue[tail++]=start;seen[start]=1;
-        const boundary=new Map();
-        while(head<tail){
-          const p=queue[head++],x=p%w,y=(p/w)|0;
-          if(x>0){const q=p-1;if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}else boundary.set(labels[q],(boundary.get(labels[q])||0)+1)}
-          if(x+1<w){const q=p+1;if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}else boundary.set(labels[q],(boundary.get(labels[q])||0)+1)}
-          if(y>0){const q=p-w;if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}else boundary.set(labels[q],(boundary.get(labels[q])||0)+1)}
-          if(y+1<h){const q=p+w;if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}else boundary.set(labels[q],(boundary.get(labels[q])||0)+1)}
-        }
-        if(tail<minArea&&boundary.size){
-          let target=label,best=-1;
-          for(const [candidate,count] of boundary){if(count>best){best=count;target=candidate}}
-          if(target!==label){for(let j=0;j<tail;j++)labels[queue[j]]=target;merged++}
-        }
+    // Map the UI level to a practical small-facet threshold. Level 3 ~= 18 px,
+    // close to the reference generator's default 20-pixel facet threshold.
+    const minArea=Math.max(4,Math.round(strength*strength*2));
+    const facetMap=new Int32Array(n);facetMap.fill(-1);
+    const queue=new Int32Array(n),components=[];
+    // First identify connected facets, not merely colors. Separate islands of
+    // the same ink remain independent facets during reduction.
+    for(let start=0;start<n;start++){
+      if(facetMap[start]!==-1)continue;
+      const id=components.length,color=labels[start];
+      let head=0,tail=0,minX=w,minY=h,maxX=0,maxY=0;
+      queue[tail++]=start;facetMap[start]=id;
+      while(head<tail){
+        const p=queue[head++],x=p%w,y=(p/w)|0;
+        if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+        if(x>0){const q=p-1;if(facetMap[q]===-1&&labels[q]===color){facetMap[q]=id;queue[tail++]=q}}
+        if(x+1<w){const q=p+1;if(facetMap[q]===-1&&labels[q]===color){facetMap[q]=id;queue[tail++]=q}}
+        if(y>0){const q=p-w;if(facetMap[q]===-1&&labels[q]===color){facetMap[q]=id;queue[tail++]=q}}
+        if(y+1<h){const q=p+w;if(facetMap[q]===-1&&labels[q]===color){facetMap[q]=id;queue[tail++]=q}}
       }
-      if(!merged)break;
+      components.push({id,color,size:tail,minX,minY,maxX,maxY});
     }
-    const masks=Array.from({length:auto.inks.length+1},()=>new Uint8Array(n));
+    const distance=new Uint16Array(n),owner=new Uint8Array(n);
+    const labelDistance=(a,b)=>{
+      const ca=a===base?hexRgb(auto.baseColor):hexRgb(auto.inks[a].color);
+      const cb=b===base?hexRgb(auto.baseColor):hexRgb(auto.inks[b].color);
+      return colorDistance(ca,cb);
+    };
+    // Match the reference reducer's large-to-small processing order. Each
+    // deleted facet is redistributed pixel-by-pixel to its nearest neighbour,
+    // with color distance resolving equal-distance ties.
+    components.sort((a,b)=>b.size-a.size);
+    for(const facet of components){
+      if(facet.size>=minArea)continue;
+      let head=0,tail=0;
+      const {id,color,minX,minY,maxX,maxY}=facet;
+      for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
+        const p=y*w+x;if(facetMap[p]!==id)continue;
+        distance[p]=0;
+        const consider=q=>{
+          if(facetMap[q]===id)return;
+          const candidate=labels[q];
+          if(distance[p]===0){distance[p]=1;owner[p]=candidate;queue[tail++]=p}
+          else if(labelDistance(color,candidate)<labelDistance(color,owner[p]))owner[p]=candidate;
+        };
+        if(x>0)consider(p-1);if(x+1<w)consider(p+1);if(y>0)consider(p-w);if(y+1<h)consider(p+w);
+      }
+      // Multi-source flood fill inside this facet creates a Voronoi-like
+      // handoff to surrounding facets instead of recoloring the whole island
+      // to whichever neighbour has the longest shared edge.
+      while(head<tail){
+        const p=queue[head++],x=p%w,y=(p/w)|0,nextDistance=distance[p]+1;
+        const spread=q=>{
+          if(facetMap[q]!==id)return;
+          if(distance[q]===0||nextDistance<distance[q]){
+            distance[q]=nextDistance;owner[q]=owner[p];queue[tail++]=q;
+          }else if(nextDistance===distance[q]&&labelDistance(color,owner[p])<labelDistance(color,owner[q])){
+            owner[q]=owner[p];queue[tail++]=q;
+          }
+        };
+        if(x>0)spread(p-1);if(x+1<w)spread(p+1);if(y>0)spread(p-w);if(y+1<h)spread(p+w);
+      }
+      for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
+        const p=y*w+x;if(facetMap[p]===id){if(distance[p]!==0)labels[p]=owner[p];distance[p]=0}
+      }
+    }
+    const masks=Array.from({length:base+1},()=>new Uint8Array(n));
     for(let p=0;p<n;p++)masks[labels[p]][p]=1;
-    auto.facets={labels,masks,minArea};
+    auto.facets={labels,masks,minArea,facetCount:components.length};
   }
   function facetComponents(mask){
     const w=auto.width,h=auto.height,n=w*h,seen=new Uint8Array(n),q=new Int32Array(n),regions=[];
