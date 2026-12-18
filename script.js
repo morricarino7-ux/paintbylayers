@@ -128,7 +128,7 @@
     const paths=[];
     const walk=(sx,sy,first)=>{
       const pts=[[sx,sy]];let x=sx,y=sy,e=first,guard=0;
-      while(e&&guard++<w+h+200000){
+      while(e&&guard++<w*h*4){
         if(isVisited(e))break;
         markVisited(e);
         x=e[2];y=e[3];pts.push([x,y]);
@@ -143,9 +143,19 @@
     };
     // Start at endpoints and junctions first, preventing a path from being joined
     // through a multi-way intersection.
+    const degree=(x,y)=>{
+      let count=0;
+      if(x>0&&horizontal[y*w+x-1])count++;
+      if(x<w&&horizontal[y*w+x])count++;
+      if(y>0&&vertical[(y-1)*(w+1)+x])count++;
+      if(y<h&&vertical[y*(w+1)+x])count++;
+      return count;
+    };
     for(let y=0;y<=h;y++)for(let x=0;x<=w;x++){
-      const around=incident(x,y);
-      if(around.length!==2)for(const e of around)if(!isVisited(e))walk(x,y,e);
+      if(degree(x,y)!==2){
+        const around=incident(x,y);
+        for(const e of around)if(!isVisited(e))walk(x,y,e);
+      }
     }
     // Any remaining edges belong to closed contours.
     for(let y=0;y<=h;y++)for(let x=0;x<w;x++){
