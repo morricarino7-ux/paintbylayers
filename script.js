@@ -42,41 +42,38 @@
   function buildFacetMap(){
     const w=auto.width,h=auto.height,n=w*h,base=auto.inks.length;
     const labels=new Int16Array(n);labels.fill(base);
-    auto.inks.forEach((ink,i)=>{for(let p=0;p<n;p++)if(ink.mask[p])labels[p]=i});
+    // Build the initial label map from the existing ink masks.
+    for(let i=0;i<auto.inks.length;i++){
+      const mask=auto.inks[i].mask;
+      for(let p=0;p<n;p++)if(mask[p])labels[p]=i;
+    }
     const strength=Number($("facetReduction").value||3);
     const minArea=Math.max(4,Math.floor(n*strength/10000));
     const queue=new Int32Array(n);
-    // Merge small connected facets into the neighboring facet sharing the longest border.
+    // Two in-place passes. Reuse one visited map and the component queue;
+    // never allocate a full-image array for every tiny region.
     for(let pass=0;pass<2;pass++){
-      const seen=new Uint8Array(n),changes=[];
+      const seen=new Uint8Array(n);
+      let merged=0;
       for(let start=0;start<n;start++){
         if(seen[start])continue;
-        const label=labels[start];let head=0,tail=0;queue[tail++]=start;seen[start]=1;
+        const label=labels[start];let head=0,tail=0;
+        queue[tail++]=start;seen[start]=1;
         const boundary=new Map();
         while(head<tail){
           const p=queue[head++],x=p%w,y=(p/w)|0;
-          const neighbors=[];
-          if(x>0)neighbors.push(p-1);if(x<w-1)neighbors.push(p+1);if(y>0)neighbors.push(p-w);if(y<h-1)neighbors.push(p+w);
-          for(const q of neighbors){
-            if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}
-            else boundary.set(labels[q],(boundary.get(labels[q])||0)+1);
-          }
+          if(x>0){const q=p-1;if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}else boundary.set(labels[q],(boundary.get(labels[q])||0)+1)}
+          if(x+1<w){const q=p+1;if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}else boundary.set(labels[q],(boundary.get(labels[q])||0)+1)}
+          if(y>0){const q=p-w;if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}else boundary.set(labels[q],(boundary.get(labels[q])||0)+1)}
+          if(y+1<h){const q=p+w;if(labels[q]===label){if(!seen[q]){seen[q]=1;queue[tail++]=q}}else boundary.set(labels[q],(boundary.get(labels[q])||0)+1)}
         }
         if(tail<minArea&&boundary.size){
           let target=label,best=-1;
           for(const [candidate,count] of boundary){if(count>best){best=count;target=candidate}}
-          if(target!==label)changes.push([start,tail,target]);
+          if(target!==label){for(let j=0;j<tail;j++)labels[queue[j]]=target;merged++}
         }
       }
-      if(!changes.length)break;
-      // Re-label the recorded components using a fresh component walk.
-      for(const [start,size,target] of changes){
-        const old=labels[start],seen=new Uint8Array(n);let head=0,tail=0;queue[tail++]=start;seen[start]=1;
-        while(head<tail){const p=queue[head++],x=p%w,y=(p/w)|0;labels[p]=target;
-          const ns=[];if(x>0)ns.push(p-1);if(x<w-1)ns.push(p+1);if(y>0)ns.push(p-w);if(y<h-1)ns.push(p+w);
-          for(const q of ns)if(!seen[q]&&labels[q]===old){seen[q]=1;queue[tail++]=q}
-        }
-      }
+      if(!merged)break;
     }
     const masks=Array.from({length:auto.inks.length+1},()=>new Uint8Array(n));
     for(let p=0;p<n;p++)masks[labels[p]][p]=1;
@@ -166,7 +163,7 @@
   $("chooseAutoImage").addEventListener("click",()=>{$("autoFileInput").click()});
   function setBaseColor(value){let v=value.trim();if(!v.startsWith("#"))v="#"+v;if(!/^#[0-9a-fA-F]{6}$/.test(v))return;auto.baseColor=v.toLowerCase();$("baseColorPicker").value=auto.baseColor;$("baseColorHex").value=auto.baseColor.toUpperCase();renderAuto()}
   $("baseColorPicker").addEventListener("input",e=>setBaseColor(e.target.value));$("baseColorHex").addEventListener("change",e=>{const v=e.target.value;setBaseColor(v);if(!/^#?[0-9a-fA-F]{6}$/.test(v.trim()))e.target.value=auto.baseColor.toUpperCase()});
-  $("autoFileInput").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/")&&!/\.(jpe?g|png|webp)$/i.test(f.name)){$("autoStatus").textContent="Unsupported file. Please choose a JPG, PNG, or WebP image.";e.target.value="";return}try{auto.image=await loadImage(f);auto.width=auto.image.naturalWidth;auto.height=auto.image.naturalHeight;auto.sourceName=f.name;auto.processed=false;$("separateBtn").disabled=false;$("autoStatus").textContent="Loaded "+f.name+" ("+auto.width+" × "+auto.height+" px). Choose your ink count and separate.";autoCanvas.classList.remove("ready");$("autoEmpty").hidden=false;$("autoCanvasInfo").textContent=auto.width+" × "+auto.height+" PX"}catch(err){console.error("Image upload failed:",err);$("autoStatus").textContent="Could not open this image. Please try a JPG or PNG file. Details: "+err.message}finally{e.target.value=""}});
+  $("autoFileInput").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/")&&!/\.(jpe?g|png|webp)$/i.test(f.name)){$("autoStatus").textContent="Unsupported file. Please choose a JPG, PNG, or WebP image.";e.target.value="";return}try{auto.image=await loadImage(f);const scale=Math.min(1,1800/Math.max(auto.image.naturalWidth,auto.image.naturalHeight),Math.sqrt(1800000/(auto.image.naturalWidth*auto.image.naturalHeight)));auto.width=Math.max(1,Math.round(auto.image.naturalWidth*scale));auto.height=Math.max(1,Math.round(auto.image.naturalHeight*scale));auto.sourceName=f.name;auto.processed=false;$("separateBtn").disabled=false;$("autoStatus").textContent="Loaded "+f.name+" ("+auto.image.naturalWidth+" × "+auto.image.naturalHeight+" px). Processing size: "+auto.width+" × "+auto.height+" px. Choose your ink count and separate.";autoCanvas.classList.remove("ready");$("autoEmpty").hidden=false;$("autoCanvasInfo").textContent=auto.width+" × "+auto.height+" PX"}catch(err){console.error("Image upload failed:",err);$("autoStatus").textContent="Could not open this image. Please try a JPG or PNG file. Details: "+err.message}finally{e.target.value=""}});
   $("separateBtn").addEventListener("click",()=>{try{$("separateBtn").disabled=true;$("separateBtn").textContent="Separating…";setTimeout(()=>{try{separateImage()}catch(e){console.error(e);alert("Separation failed: "+e.message)}finally{$("separateBtn").disabled=false;$("separateBtn").textContent="Separate colors"}},30)}catch(e){alert(e.message)}});
   document.querySelectorAll(".auto-view-btn").forEach(b=>b.addEventListener("click",()=>{auto.view=b.dataset.autoView;document.querySelectorAll(".auto-view-btn").forEach(x=>x.classList.toggle("active",x===b));renderAuto()}));
   $("exportAllSvgBtn").addEventListener("click",exportAutoSvgs);$("exportCompositeSvgBtn").addEventListener("click",exportCompositeSvg);$("exportPngBtn").addEventListener("click",exportAutoPng);$("exportPaletteBtn").addEventListener("click",exportPalette);$("stageInkFilter").addEventListener("change",renderAuto);$("facetReduction").addEventListener("input",e=>{ $("facetReductionValue").textContent=e.target.value+" level";auto.facets=null;if(auto.processed){buildFacetMap();renderAuto()}});document.querySelectorAll(".stage-btn").forEach(b=>b.addEventListener("click",()=>{auto.stage=b.dataset.stage;document.querySelectorAll(".stage-btn").forEach(x=>x.classList.toggle("active",x===b));renderAuto()}));
