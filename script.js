@@ -1,193 +1,52 @@
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const fileInput = $("fileInput"), referenceInput = $("referenceInput"), dropzone = $("dropzone"), list = $("layersList");
-  const canvas = $("previewCanvas"), ctx = canvas.getContext("2d", {willReadFrequently:true});
-  const state = { layers: [], view: "color", width: 0, height: 0, reference: null };
-  const empty = document.querySelector(".canvas-empty");
+  const $ = id => document.getElementById(id);
+  const state = {layers:[],view:"color",width:0,height:0,reference:null};
+  const canvas=$("previewCanvas"),ctx=canvas.getContext("2d",{willReadFrequently:true}),list=$("layersList"),empty=document.querySelector("#manualWorkspace .canvas-empty");
+  const auto={image:null,sourceName:"artwork",width:0,height:0,inks:[],view:"composite",processed:false};
+  const autoCanvas=$("autoCanvas"),autoCtx=autoCanvas.getContext("2d",{willReadFrequently:true});
+  function setManualEnabled(on){["exportBtn","exportCompositeBtn","exportGuideBtn","showAllBtn","exportManualSvgBtn"].forEach(id=>$(id).disabled=!on);}
+  function updateInfo(){$("layerCount").textContent=state.layers.length+" LAYER"+(state.layers.length===1?"":"S");$("canvasInfo").textContent=state.layers.length?state.width+" × "+state.height+" PX / "+state.layers.length+" LAYERS":"NO ARTWORK LOADED";$("previewTitle").textContent=state.layers.length?"Layer composition":"Your artwork";setManualEnabled(state.layers.length>0);}
+  function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Could not load "+file.name))};img.src=url})}
+  function averageColor(img){const c=document.createElement("canvas");c.width=Math.min(img.naturalWidth,256);c.height=Math.min(img.naturalHeight,256);const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>32){r+=d[i];g+=d[i+1];b+=d[i+2];n++}return n?"rgb("+Math.round(r/n)+","+Math.round(g/n)+","+Math.round(b/n)+")":"rgb(180,180,180)"}
+  async function addReference(file){if(!file)return;if(!(file.type==="image/jpeg"||/\.jpe?g$/i.test(file.name))){alert("Please choose a JPG or JPEG reference image.");return}try{state.reference=await loadImage(file);$("referenceStatus").textContent="Added: "+file.name+" (reference only)";renderManual()}catch(e){alert(e.message)}}
+  async function addFiles(files){const pngs=[...files].filter(f=>f.type==="image/png"||f.name.toLowerCase().endsWith(".png"));if(!pngs.length){alert("Please upload PNG files.");return}const loaded=[];for(const file of pngs){try{const img=await loadImage(file);if(!state.width){state.width=img.naturalWidth;state.height=img.naturalHeight}if(img.naturalWidth!==state.width||img.naturalHeight!==state.height){alert(file.name+" has a different canvas size. All PNG layers must match ("+state.width+"×"+state.height+").");continue}loaded.push({id:crypto.randomUUID(),name:file.name.replace(/\.png$/i,""),img,color:averageColor(img),visible:true})}catch(e){alert(e.message)}}state.layers.push(...loaded);renderList();renderManual()}
+  function renderList(){list.innerHTML="";if(!state.layers.length){list.innerHTML='<div class="empty-state">Your uploaded PNG layers will appear here.</div>';updateInfo();return}state.layers.forEach((l,i)=>{const row=document.createElement("div");row.className="layer-row"+(l.visible?"":" hidden");const num=document.createElement("div");num.className="layer-number";num.textContent=i+1;const sw=document.createElement("div");sw.className="swatch";sw.style.background=l.color;const info=document.createElement("div");const name=document.createElement("div");name.className="layer-name";name.textContent=l.name;const meta=document.createElement("div");meta.className="layer-meta";meta.textContent="LAYER "+String(i+1).padStart(2,"0");info.append(name,meta);const eye=document.createElement("button");eye.className="eye-btn";eye.type="button";eye.textContent=l.visible?"◉":"○";eye.addEventListener("click",()=>{l.visible=!l.visible;renderList();renderManual()});row.append(num,sw,info,eye);list.append(row)});updateInfo()}
+  function prepareManual(){canvas.width=state.width;canvas.height=state.height;empty.style.display="none";canvas.style.display="block"}
+  function compositeManual(){const c=document.createElement("canvas");c.width=state.width;c.height=state.height;const x=c.getContext("2d");if(state.reference)x.drawImage(state.reference,0,0,state.width,state.height);state.layers.forEach(l=>{if(l.visible)x.drawImage(l.img,0,0,state.width,state.height)});return c}
+  function alphaMask(layer){const c=document.createElement("canvas");c.width=state.width;c.height=state.height;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(layer.img,0,0,state.width,state.height);const d=x.getImageData(0,0,state.width,state.height).data,m=new Uint8Array(state.width*state.height);for(let p=0;p<m.length;p++)m[p]=d[p*4+3]>24?1:0;return m}
+  function labelPoint(mask){const w=state.width,h=state.height,n=w*h,seen=new Uint8Array(n),q=new Int32Array(n);let best=null,bestN=0;for(let p=0;p<n;p++){if(!mask[p]||seen[p])continue;let a=0,b=0;q[b++]=p;seen[p]=1;let sx=0,sy=0;while(a<b){const z=q[a++],x=z%w,y=(z/w)|0;sx+=x;sy+=y;for(const v of [z-1,z+1,z-w,z+w]){if(v<0||v>=n)continue;const vx=v%w,vy=(v/w)|0;if(Math.abs(vx-x)+Math.abs(vy-y)!==1)continue;if(mask[v]&&!seen[v]){seen[v]=1;q[b++]=v}}}if(b>bestN){bestN=b;best=[Math.round(sx/b),Math.round(sy/b)]}}if(!best)return null;let idx=best[1]*w+best[0];if(!mask[idx]){for(let r=1;r<Math.max(w,h);r++){let found=-1;for(let y=Math.max(0,best[1]-r);y<=Math.min(h-1,best[1]+r)&&found<0;y++)for(let x=Math.max(0,best[0]-r);x<=Math.min(w-1,best[0]+r);x++)if(mask[y*w+x]){found=y*w+x;break}if(found>=0){best=[found%w,(found/w)|0];break}}}return best}
+  function numberedManual(){const out=document.createElement("canvas");out.width=state.width;out.height=state.height;const x=out.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,out.width,out.height);const masks=state.layers.map(alphaMask);masks.forEach((m,i)=>{if(!state.layers[i].visible)return;const im=x.createImageData(state.width,state.height),d=im.data,w=state.width,h=state.height;for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const p=y*w+xx;if(m[p]&&(xx===0||y===0||xx===w-1||y===h-1||!m[p-1]||!m[p+1]||!m[p-w]||!m[p+w])){const k=p*4;d[k]=25;d[k+1]=25;d[k+2]=23;d[k+3]=255}}x.putImageData(im,0,0)});masks.forEach((m,i)=>{if(!state.layers[i].visible)return;const p=labelPoint(m);if(!p)return;const n=String(i+1),f=Math.max(10,Math.min(30,Math.round(Math.min(state.width,state.height)/38)));x.font="700 "+f+"px Arial";x.textAlign="center";x.textBaseline="middle";const tw=x.measureText(n).width;x.fillStyle="rgba(255,255,255,.92)";x.fillRect(p[0]-tw/2-3,p[1]-f/2-2,tw+6,f+4);x.fillStyle="#171713";x.fillText(n,p[0],p[1])});return out}
+  function renderManual(){if(!state.layers.length){canvas.style.display="none";empty.style.display="flex";updateInfo();return}prepareManual();ctx.clearRect(0,0,canvas.width,canvas.height);let c;if(state.view==="color")c=compositeManual();else if(state.view==="numbered")c=numberedManual();else{c=document.createElement("canvas");c.width=state.width;c.height=state.height;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);if(state.reference)x.drawImage(state.reference,0,0,c.width,c.height);state.layers.forEach(l=>{if(l.visible)x.drawImage(l.img,0,0)})}ctx.drawImage(c,0,0);updateInfo()}
+  function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200)}
+  function downloadCanvas(c,name){c.toBlob(b=>{if(b)downloadBlob(b,name);else alert("Could not export this image.")},"image/png")}
+  function guideCanvas(){const pad=40,row=54,w=760,h=pad*2+state.layers.length*row,c=document.createElement("canvas");c.width=w;c.height=Math.max(180,h);const x=c.getContext("2d");x.fillStyle="#fbfaf6";x.fillRect(0,0,w,c.height);x.fillStyle="#171713";x.font="bold 22px Arial";x.fillText("PAINT BY LAYER — COLOR GUIDE",pad,42);x.font="13px Arial";x.fillStyle="#77746b";x.fillText("ONE NUMBER = ONE ORIGINAL PNG LAYER",pad,66);state.layers.forEach((l,i)=>{const y=100+i*row;x.fillStyle=l.color;x.fillRect(pad,y,30,30);x.strokeStyle="#0002";x.strokeRect(pad,y,30,30);x.fillStyle="#171713";x.font="bold 16px Arial";x.fillText(String(i+1),pad+48,y+20);x.font="14px Arial";x.fillText(l.name,pad+82,y+20)});return c}
 
-  function setEnabled(on) {
-    ["exportBtn","exportCompositeBtn","exportGuideBtn","showAllBtn"].forEach(id => $(id).disabled = !on);
-  }
-  function updateInfo() {
-    $("layerCount").textContent = `${state.layers.length} LAYER${state.layers.length===1?"":"S"}`;
-    $("canvasInfo").textContent = state.layers.length ? `${state.width} × ${state.height} PX  /  ${state.layers.length} LAYERS` : "NO ARTWORK LOADED";
-    $("previewTitle").textContent = state.layers.length ? "Layer composition" : "Your artwork";
-    setEnabled(state.layers.length > 0);
-  }
-  function loadImage(file) {
-    return new Promise((resolve,reject) => {
-      const url = URL.createObjectURL(file), img = new Image();
-      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`Could not load ${file.name}`)); };
-      img.src = url;
-    });
-  }
-  async function addReference(file) {
-    if (!file) return;
-    if (!(file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name))) { alert("Please choose a JPG or JPEG reference image."); return; }
-    try { state.reference = await loadImage(file); $("referenceStatus").textContent = "Added: " + file.name + " (reference only)"; render(); }
-    catch (e) { alert(e.message); }
-  }
-  function averageColor(img) {
-    const c = document.createElement("canvas"); c.width = Math.min(img.naturalWidth,256); c.height = Math.min(img.naturalHeight,256);
-    const x = c.getContext("2d",{willReadFrequently:true}); x.drawImage(img,0,0,c.width,c.height);
-    const d=x.getImageData(0,0,c.width,c.height).data; let r=0,g=0,b=0,n=0;
-    for(let i=0;i<d.length;i+=4) if(d[i+3]>32){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
-    return n ? `rgb(${Math.round(r/n)}, ${Math.round(g/n)}, ${Math.round(b/n)})` : "rgb(180,180,180)";
-  }
-  async function addFiles(files) {
-    const pngs = [...files].filter(f => f.type==="image/png" || f.name.toLowerCase().endsWith(".png"));
-    if(!pngs.length){ alert("Please upload PNG files."); return; }
-    const loaded=[];
-    for(const file of pngs){
-      try {
-        const img=await loadImage(file);
-        if(!state.width){state.width=img.naturalWidth;state.height=img.naturalHeight;}
-        if(img.naturalWidth!==state.width || img.naturalHeight!==state.height){
-          alert(`${file.name} is ${img.naturalWidth}×${img.naturalHeight}. All layers must have the same canvas size (${state.width}×${state.height}) to stay aligned.`);
-          continue;
-        }
-        loaded.push({id:crypto.randomUUID(),name:file.name.replace(/\.png$/i,""),img,color:averageColor(img),visible:true});
-      } catch(e){alert(e.message);}
-    }
-    state.layers.push(...loaded);
-    renderList(); render();
-  }
-  function renderList(){
-    list.innerHTML="";
-    if(!state.layers.length){list.innerHTML='<div class="empty-state">Your uploaded PNG layers will appear here.</div>';updateInfo();return;}
-    state.layers.forEach((layer,i)=>{
-      const row=document.createElement("div");row.className="layer-row"+(layer.visible?"":" hidden");
-      const number=document.createElement("div");number.className="layer-number";number.textContent=i+1;
-      const swatch=document.createElement("div");swatch.className="swatch";swatch.style.background=layer.color;
-      const info=document.createElement("div");info.innerHTML=`<div class="layer-name" title="${escapeHtml(layer.name)}">${escapeHtml(layer.name)}</div><div class="layer-meta">LAYER ${String(i+1).padStart(2,"0")}</div>`;
-      const eye=document.createElement("button");eye.className="eye-btn";eye.type="button";eye.title=layer.visible?"Hide layer":"Show layer";eye.textContent=layer.visible?"◉":"○";
-      eye.addEventListener("click",()=>{layer.visible=!layer.visible;renderList();render();});
-      row.append(number,swatch,info,eye);list.append(row);
-    });
-    updateInfo();
-  }
-  function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-  function prepareCanvas(){
-    canvas.width=state.width;canvas.height=state.height;empty.style.display="none";canvas.style.display="block";
-  }
-  function compositeCanvas(){
-    const c=document.createElement("canvas");c.width=state.width;c.height=state.height;const x=c.getContext("2d");
-    if (state.reference) x.drawImage(state.reference,0,0,state.width,state.height);
-    state.layers.forEach(layer=>{if(layer.visible)x.drawImage(layer.img,0,0,state.width,state.height);});
-    return c;
-  }
-  function alphaMask(layer){
-    const c=document.createElement("canvas");c.width=state.width;c.height=state.height;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(layer.img,0,0,state.width,state.height);
-    const d=x.getImageData(0,0,state.width,state.height).data, mask=new Uint8Array(state.width*state.height);
-    for(let p=0;p<mask.length;p++)mask[p]=d[p*4+3]>24?1:0;
-    return mask;
-  }
-  function findLabelPoint(mask){
-    const w=state.width,h=state.height,n=w*h,seen=new Uint8Array(n),queue=new Int32Array(n);
-    let best=[],bestSize=0;
-    // Find largest connected opaque component; its centroid is a safer label location than the whole layer's bounding-box center.
-    for(let p=0;p<n;p++){
-      if(!mask[p]||seen[p])continue;
-      let head=0,tail=0;queue[tail++]=p;seen[p]=1;let sx=0,sy=0;
-      while(head<tail){
-        const q=queue[head++],x=q%w,y=(q/w)|0;sx+=x;sy+=y;
-        const neighbors=[q-1,q+1,q-w,q+w];
-        for(const z of neighbors){
-          if(z<0||z>=n)continue;
-          const zx=z%w,zy=(z/w)|0;
-          if(Math.abs(zx-x)+Math.abs(zy-y)!==1)continue;
-          if(mask[z]&&!seen[z]){seen[z]=1;queue[tail++]=z;}
-        }
-      }
-      if(tail>bestSize){bestSize=tail;best=[Math.round(sx/tail),Math.round(sy/tail)];}
-    }
-    if(!bestSize)return null;
-    // If centroid fell outside due to a concave shape, choose the nearest opaque pixel.
-    let idx=best[1]*w+best[0];
-    if(!mask[idx]){
-      let found=-1;
-      for(let r=1;r<Math.max(w,h)&&found<0;r++){
-        for(let y=Math.max(0,best[1]-r);y<=Math.min(h-1,best[1]+r)&&found<0;y++){
-          for(let x=Math.max(0,best[0]-r);x<=Math.min(w-1,best[0]+r);x++){
-            if(mask[y*w+x]){found=y*w+x;break;}
-          }
-        }
-      }
-      if(found>=0)best=[found%w,(found/w)|0];
-    }
-    return best;
-  }
-  function drawNumbered(){
-    const out=document.createElement("canvas");out.width=state.width;out.height=state.height;const x=out.getContext("2d");
-    x.fillStyle="#fff";x.fillRect(0,0,out.width,out.height);
-    const masks=state.layers.map(alphaMask);
-    // Draw the outline of each visible PNG's alpha silhouette.
-    masks.forEach((mask,li)=>{
-      if(!state.layers[li].visible)return;
-      const image=x.createImageData(state.width,state.height),d=image.data,w=state.width,h=state.height;
-      for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){
-        const p=y*w+xx;if(!mask[p])continue;
-        const edge=xx===0||y===0||xx===w-1||y===h-1||!mask[p-1]||!mask[p+1]||!mask[p-w]||!mask[p+w];
-        if(edge){const k=p*4;d[k]=25;d[k+1]=25;d[k+2]=23;d[k+3]=255;}
-      }
-      x.putImageData(image,0,0);
-    });
-    // Put exactly one number per uploaded PNG, even when that PNG contains disconnected islands.
-    masks.forEach((mask,li)=>{
-      const layer=state.layers[li];if(!layer.visible)return;
-      const point=findLabelPoint(mask);if(!point)return;
-      const num=String(li+1),font=Math.max(10,Math.min(30,Math.round(Math.min(state.width,state.height)/38)));
-      x.font=`700 ${font}px Arial`;x.textAlign="center";x.textBaseline="middle";
-      const px=point[0],py=point[1],tw=x.measureText(num).width;
-      x.fillStyle="rgba(255,255,255,.92)";x.fillRect(px-tw/2-3,py-font/2-2,tw+6,font+4);
-      x.fillStyle="#171713";x.fillText(num,px,py);
-    });
-    return out;
-  }
-  function render(){
-    if(!state.layers.length){canvas.style.display="none";empty.style.display="flex";updateInfo();return;}
-    prepareCanvas();ctx.clearRect(0,0,canvas.width,canvas.height);
-    if(state.view==="color"){
-      const c=compositeCanvas();ctx.drawImage(c,0,0);
-    }else if(state.view==="numbered"){
-      const c=drawNumbered();ctx.drawImage(c,0,0);
-    }else{
-      const c=document.createElement("canvas");c.width=state.width;c.height=state.height;const x=c.getContext("2d");
-      x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
-      if (state.reference) x.drawImage(state.reference,0,0,c.width,c.height);
-      state.layers.forEach((l,i)=>{if(l.visible){x.globalAlpha=1;x.drawImage(l.img,0,0);}});
-      ctx.drawImage(c,0,0);
-    }
-    updateInfo();
-  }
-  function downloadCanvas(c,filename){
-    c.toBlob(blob=>{if(!blob){alert("Could not export this image.");return;}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},"image/png");
-  }
-  function guideCanvas(){
-    const pad=40,row=54,w=760,h=pad*2+state.layers.length*row;
-    const c=document.createElement("canvas");c.width=w;c.height=Math.max(180,h);const x=c.getContext("2d");
-    x.fillStyle="#fbfaf6";x.fillRect(0,0,w,c.height);x.fillStyle="#171713";x.font="bold 22px Arial";x.fillText("PAINT BY LAYER — COLOR GUIDE",pad,42);
-    x.font="13px Arial";x.fillStyle="#77746b";x.fillText("ONE NUMBER = ONE ORIGINAL PNG LAYER",pad,66);
-    state.layers.forEach((l,i)=>{
-      const y=100+i*row;x.fillStyle=l.color;x.fillRect(pad,y,30,30);x.strokeStyle="#00000022";x.strokeRect(pad,y,30,30);
-      x.fillStyle="#171713";x.font="bold 16px Arial";x.fillText(String(i+1),pad+48,y+20);
-      x.font="14px Arial";x.fillText(l.name,pad+82,y+20);
-    });
-    return c;
-  }
-  $("exportBtn").addEventListener("click",()=>downloadCanvas(drawNumbered(),"paint-by-layer-numbered.png"));
-  $("exportCompositeBtn").addEventListener("click",()=>downloadCanvas(compositeCanvas(),"paint-by-layer-color.png"));
-  $("exportGuideBtn").addEventListener("click",()=>downloadCanvas(guideCanvas(),"paint-by-layer-color-guide.png"));
-  $("showAllBtn").addEventListener("click",()=>{state.layers.forEach(l=>l.visible=true);renderList();render();});
-  $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=0;state.height=0;state.reference=null;fileInput.value="";referenceInput.value="";$("referenceStatus").textContent="Not added. This image will not be numbered.";renderList();render();});
-  fileInput.addEventListener("change",e=>addFiles(e.target.files));
-  referenceInput.addEventListener("change",e=>addReference(e.target.files[0]));
-  document.querySelectorAll(".view-btn").forEach(btn=>btn.addEventListener("click",()=>{
-    state.view=btn.dataset.view;document.querySelectorAll(".view-btn").forEach(b=>b.classList.toggle("active",b===btn));render();
-  }));
-  ["dragenter","dragover"].forEach(ev=>dropzone.addEventListener(ev,e=>{e.preventDefault();dropzone.classList.add("drag");}));
-  ["dragleave","drop"].forEach(ev=>dropzone.addEventListener(ev,e=>{e.preventDefault();dropzone.classList.remove("drag");}));
-  dropzone.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
-  renderList();
+  // Trace binary pixel masks into closed SVG paths. Coordinates follow the original pixel grid.
+  function traceMask(mask,w,h){const edges=new Map(),key=(x,y)=>x+","+y,add=(x1,y1,x2,y2)=>{const k=key(x1,y1);if(!edges.has(k))edges.set(k,[]);edges.get(k).push([x2,y2])};for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x;if(!mask[p])continue;if(y===0||!mask[p-w])add(x,y,x+1,y);if(x===w-1||!mask[p+1])add(x+1,y,x+1,y+1);if(y===h-1||!mask[p+w])add(x+1,y+1,x,y+1);if(x===0||!mask[p-1])add(x,y+1,x,y)}const paths=[];let guard=0;while(edges.size&&guard++<mask.length*4){const first=edges.keys().next().value,parts=first.split(",").map(Number);let x=parts[0],y=parts[1],sx=x,sy=y,commands=["M"+x+" "+y],prevDir=-1,steps=0;while(steps++<mask.length*4){const arr=edges.get(key(x,y));if(!arr||!arr.length)break;let choice=0;if(arr.length>1&&prevDir>=0){const preference=[(prevDir+1)%4,prevDir,(prevDir+3)%4,(prevDir+2)%4];let score=99;arr.forEach((pt,i)=>{const dir=pt[0]>x?0:pt[1]>y?1:pt[0]<x?2:3;const rank=preference.indexOf(dir);if(rank<score){score=rank;choice=i}})}const [nx,ny]=arr.splice(choice,1)[0];if(!arr.length)edges.delete(key(x,y));const dir=nx>x?0:ny>y?1:nx<x?2:3;if(prevDir!==-1&&dir!==prevDir)commands.push("L"+x+" "+y);prevDir=dir;x=nx;y=ny;if(x===sx&&y===sy)break}if(x===sx&&y===sy&&commands.length>1){commands.push("Z");paths.push(commands.join(" "))}}return paths.join(" ")}
+  function svgDoc(paths,w,h,fill,title){return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><title>'+escapeXml(title)+'</title><path fill="'+fill+'" fill-rule="evenodd" d="'+paths+'"/></svg>'}
+  function escapeXml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))}
+  function exportManualSvgs(){state.layers.forEach((l,i)=>{const mask=alphaMask(l);const paths=traceMask(mask,state.width,state.height);downloadBlob(new Blob([svgDoc(paths,state.width,state.height,"#000000",l.name+" film positive")],{type:"image/svg+xml"}),"layer-"+String(i+1).padStart(2,"0")+"-"+safeName(l.name)+".svg")})}
+  function safeName(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"layer"}
+
+  function rgbHex(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
+  function colorDistance(a,b){const dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2];return dr*dr*.299+dg*dg*.587+db*db*.114}
+  function separateImage(){if(!auto.image)return;const w=auto.width,h=auto.height,k=Number($("inkCount").value),include=$("includeLightest").checked;const source=document.createElement("canvas");source.width=w;source.height=h;const sx=source.getContext("2d",{willReadFrequently:true});sx.drawImage(auto.image,0,0,w,h);const pixels=sx.getImageData(0,0,w,h).data,samples=[];const total=w*h,stride=Math.max(1,Math.floor(total/45000));for(let p=0;p<total;p+=stride){const i=p*4;if(pixels[i+3]>8)samples.push([pixels[i],pixels[i+1],pixels[i+2]])}if(!samples.length)return;let centers=[samples[0]];while(centers.length<k){let best=null,bestD=-1;for(let i=0;i<samples.length;i+=Math.max(1,Math.floor(samples.length/10000))){const s=samples[i];let d=Infinity;for(const c of centers)d=Math.min(d,colorDistance(s,c));if(d>bestD){bestD=d;best=s}}centers.push([...best])}for(let iter=0;iter<10;iter++){const sums=Array.from({length:k},()=>[0,0,0,0]);for(const s of samples){let bi=0,bd=Infinity;for(let j=0;j<k;j++){const d=colorDistance(s,centers[j]);if(d<bd){bd=d;bi=j}}const a=sums[bi];a[0]+=s[0];a[1]+=s[1];a[2]+=s[2];a[3]++}centers=centers.map((c,j)=>sums[j][3]?[sums[j][0]/sums[j][3],sums[j][1]/sums[j][3],sums[j][2]/sums[j][3]]:c)}const masks=Array.from({length:k},()=>new Uint8Array(total));for(let p=0;p<total;p++){const i=p*4;if(pixels[i+3]<=8)continue;const rgb=[pixels[i],pixels[i+1],pixels[i+2]];let bi=0,bd=Infinity;for(let j=0;j<k;j++){const d=colorDistance(rgb,centers[j]);if(d<bd){bd=d;bi=j}}masks[bi][p]=1}const order=centers.map((c,i)=>({c,i,lum:c[0]*.2126+c[1]*.7152+c[2]*.0722})).sort((a,b)=>a.lum-b.lum);auto.inks=order.map((o,idx)=>({id:idx,color:rgbHex(...o.c),mask:masks[o.i],visible:true,coverage:masks[o.i].reduce((a,v)=>a+v,0)/total}));if(!include){auto.inks.pop()}const speck=Number($("speckleSize").value);if(speck>0)auto.inks.forEach(ink=>removeSpeckles(ink.mask,w,h,speck));auto.processed=true;renderAutoList();renderAuto();$("autoStatus").textContent="Separation complete. Review the ink colors, then export SVG film positives or the combined color SVG.";$("exportAllSvgBtn").disabled=false;$("exportCompositeSvgBtn").disabled=false}
+  function removeSpeckles(mask,w,h,minSize){const seen=new Uint8Array(mask.length),q=new Int32Array(mask.length);for(let p=0;p<mask.length;p++){if(!mask[p]||seen[p])continue;let a=0,b=0;q[b++]=p;seen[p]=1;while(a<b){const z=q[a++],x=z%w,y=(z/w)|0;for(const v of [z-1,z+1,z-w,z+w]){if(v<0||v>=mask.length)continue;const vx=v%w,vy=(v/w)|0;if(Math.abs(vx-x)+Math.abs(vy-y)!==1)continue;if(mask[v]&&!seen[v]){seen[v]=1;q[b++]=v}}}if(b<=minSize*minSize)for(let j=0;j<b;j++)mask[q[j]]=0}}
+  function renderAutoList(){const box=$("autoInkList");box.innerHTML="";$("autoInkCount").textContent=auto.inks.length+" INKS";auto.inks.forEach((ink,i)=>{const row=document.createElement("div");row.className="ink-row"+(ink.visible?"":" hidden");const sw=document.createElement("div");sw.className="ink-swatch";sw.style.background=ink.color;const info=document.createElement("div");info.className="ink-info";const strong=document.createElement("strong");strong.textContent="Ink "+String(i+1).padStart(2,"0");const small=document.createElement("small");small.textContent=(ink.coverage*100).toFixed(1)+"% coverage";info.append(strong,small);const color=document.createElement("input");color.type="color";color.value=ink.color;color.title="Change ink color";color.addEventListener("input",()=>{ink.color=color.value;sw.style.background=ink.color;renderAuto()});const eye=document.createElement("button");eye.type="button";eye.textContent=ink.visible?"◉":"○";eye.title="Show or hide ink";eye.addEventListener("click",()=>{ink.visible=!ink.visible;renderAutoList();renderAuto()});row.append(sw,info,color,eye);box.append(row)})}
+  function renderAuto(){if(!auto.processed)return;autoCanvas.width=auto.width;autoCanvas.height=auto.height;autoCanvas.classList.add("ready");$("autoEmpty").hidden=true;autoCtx.clearRect(0,0,auto.width,auto.height);const out=autoCtx.createImageData(auto.width,auto.height),d=out.data;if(auto.view==="composite"){for(let p=0;p<auto.width*auto.height;p++){for(const ink of auto.inks){if(ink.visible&&ink.mask[p]){const c=hexRgb(ink.color),i=p*4;d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255;break}}}}else{for(let p=0;p<auto.width*auto.height;p++){let visible=auto.inks.filter(v=>v.visible&&v.mask[p]);if(visible.length){const i=p*4;d[i]=25;d[i+1]=25;d[i+2]=23;d[i+3]=255}}}autoCtx.putImageData(out,0,0);$("autoCanvasInfo").textContent=auto.width+" × "+auto.height+" PX / "+auto.inks.length+" INKS"}
+  function hexRgb(hex){return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]}
+  function exportAutoSvgs(){auto.inks.forEach((ink,i)=>{const paths=traceMask(ink.mask,auto.width,auto.height);downloadBlob(new Blob([svgDoc(paths,auto.width,auto.height,"#000000","Ink "+(i+1)+" film positive")],{type:"image/svg+xml"}),"ink-"+String(i+1).padStart(2,"0")+"-film-positive.svg")})}
+  function exportCompositeSvg(){let body="";auto.inks.forEach(ink=>{if(!ink.visible)return;body+='<path fill="'+ink.color+'" fill-rule="evenodd" d="'+traceMask(ink.mask,auto.width,auto.height)+'"/>'});const svg='<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+auto.width+'" height="'+auto.height+'" viewBox="0 0 '+auto.width+' '+auto.height+'">'+body+"</svg>";downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-combined.svg")}
+  $("exportBtn").addEventListener("click",()=>downloadCanvas(numberedManual(),"paint-by-layer-numbered.png"));$("exportCompositeBtn").addEventListener("click",()=>downloadCanvas(compositeManual(),"paint-by-layer-color.png"));$("exportGuideBtn").addEventListener("click",()=>downloadCanvas(guideCanvas(),"paint-by-layer-color-guide.png"));$("exportManualSvgBtn").addEventListener("click",exportManualSvgs);$("showAllBtn").addEventListener("click",()=>{state.layers.forEach(l=>l.visible=true);renderList();renderManual()});
+  $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=state.height=0;state.reference=null;fileInput.value="";$("referenceInput").value="";$("referenceStatus").textContent="Not added. This image will not be numbered.";renderList();renderManual();auto.image=null;auto.inks=[];auto.processed=false;$("autoFileInput").value="";$("separateBtn").disabled=true;$("exportAllSvgBtn").disabled=true;$("exportCompositeSvgBtn").disabled=true;$("autoCanvas").classList.remove("ready");$("autoEmpty").hidden=false;$("autoInkList").innerHTML='<p class="empty-state">Your separated colors will appear here.</p>';$("autoInkCount").textContent="0 INKS";$("autoCanvasInfo").textContent="NO IMAGE LOADED"});
+  $("fileInput").addEventListener("change",e=>addFiles(e.target.files));$("referenceInput").addEventListener("change",e=>addReference(e.target.files[0]));document.querySelectorAll(".view-btn").forEach(b=>b.addEventListener("click",()=>{state.view=b.dataset.view;document.querySelectorAll(".view-btn").forEach(x=>x.classList.toggle("active",x===b));renderManual()}));
+  $("inkCount").addEventListener("input",e=>$("inkCountValue").textContent=e.target.value+" inks");$("speckleSize").addEventListener("input",e=>$("speckleValue").textContent=e.target.value+" px");
+  $("autoFileInput").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;if(!/^image\/(png|jpeg)$/.test(f.type)&&! /\.(png|jpe?g)$/i.test(f.name)){alert("Please choose a JPG, JPEG, or PNG image.");return}try{auto.image=await loadImage(f);auto.width=auto.image.naturalWidth;auto.height=auto.image.naturalHeight;auto.sourceName=f.name;auto.processed=false;$("separateBtn").disabled=false;$("autoStatus").textContent="Loaded "+f.name+" ("+auto.width+" × "+auto.height+" px). Choose your ink count and separate.";autoCanvas.classList.remove("ready");$("autoEmpty").hidden=false;$("autoCanvasInfo").textContent=auto.width+" × "+auto.height+" PX"}catch(err){alert(err.message)}});
+  $("separateBtn").addEventListener("click",()=>{try{$("separateBtn").disabled=true;$("separateBtn").textContent="Separating…";setTimeout(()=>{try{separateImage()}catch(e){console.error(e);alert("Separation failed: "+e.message)}finally{$("separateBtn").disabled=false;$("separateBtn").textContent="Separate colors"}},30)}catch(e){alert(e.message)}});
+  document.querySelectorAll(".auto-view-btn").forEach(b=>b.addEventListener("click",()=>{auto.view=b.dataset.autoView;document.querySelectorAll(".auto-view-btn").forEach(x=>x.classList.toggle("active",x===b));renderAuto()}));
+  $("exportAllSvgBtn").addEventListener("click",exportAutoSvgs);$("exportCompositeSvgBtn").addEventListener("click",exportCompositeSvg);
+  document.querySelectorAll(".workflow-tab").forEach(b=>b.addEventListener("click",()=>{const autoMode=b.dataset.workflow==="automatic";document.querySelectorAll(".workflow-tab").forEach(x=>x.classList.toggle("active",x===b));$("automaticWorkspace").hidden=!autoMode;$("manualWorkspace").hidden=autoMode}));
+  const dz=$("dropzone");["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("drag")}));["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("drag")}));dz.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+  const adz=$("autoDropzone");["dragenter","dragover"].forEach(ev=>adz.addEventListener(ev,e=>{e.preventDefault();adz.classList.add("drag")}));["dragleave","drop"].forEach(ev=>adz.addEventListener(ev,e=>{e.preventDefault();adz.classList.remove("drag")}));adz.addEventListener("drop",e=>{const f=[...e.dataTransfer.files].find(x=>/^image\/(png|jpeg)$/.test(x.type));if(f){const dt=new DataTransfer();dt.items.add(f);$("autoFileInput").files=dt.files;$("autoFileInput").dispatchEvent(new Event("change"))}});
+  renderList();updateInfo();
 })();
