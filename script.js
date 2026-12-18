@@ -98,9 +98,14 @@
     autoCtx.strokeStyle="#171713";autoCtx.lineWidth=segmented?Math.max(1.25,Math.min(auto.width,auto.height)/850):Math.max(1,Math.min(auto.width,auto.height)/1200);
     autoCtx.lineJoin="round";autoCtx.lineCap="round";autoCtx.beginPath();
     const w=auto.width,h=auto.height,labels=auto.facets.labels;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,v=labels[p];
-      if(x+1<w&&labels[p+1]!==v){autoCtx.moveTo(x+1,y);autoCtx.lineTo(x+1,y+1)}
-      if(y+1<h&&labels[p+w]!==v){autoCtx.moveTo(x,y+1);autoCtx.lineTo(x+1,y+1)}
+    const selected=inkFilter==="all"?null:Number(inkFilter);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,v=labels[p],isTarget=selected===null||v===selected;
+      if(x+1<w){const next=labels[p+1],draw=selected===null?v!==next:(v===selected)!==(next===selected);if(draw){autoCtx.moveTo(x+1,y);autoCtx.lineTo(x+1,y+1)}}
+      else if(isTarget){autoCtx.moveTo(x+1,y);autoCtx.lineTo(x+1,y+1)}
+      if(y+1<h){const next=labels[p+w],draw=selected===null?v!==next:(v===selected)!==(next===selected);if(draw){autoCtx.moveTo(x,y+1);autoCtx.lineTo(x+1,y+1)}}
+      else if(isTarget){autoCtx.moveTo(x,y+1);autoCtx.lineTo(x+1,y+1)}
+      if(x===0&&isTarget){autoCtx.moveTo(x,y);autoCtx.lineTo(x,y+1)}
+      if(y===0&&isTarget){autoCtx.moveTo(x,y);autoCtx.lineTo(x+1,y)}
     }autoCtx.stroke();
     if(segmented){autoCtx.strokeStyle="#171713";autoCtx.lineWidth=Math.max(1.5,Math.min(w,h)/650);autoCtx.strokeRect(.5,.5,w-1,h-1)}
   }
