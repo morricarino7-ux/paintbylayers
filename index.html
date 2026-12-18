@@ -4,83 +4,79 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f1e9">
-  <title>PAINT BY LAYER</title>
+  <meta name="description" content="Browser-based spot color separation and SVG vector layer studio.">
+  <title>PAINT BY LAYER — Vector Separation Studio</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./">PAINT BY LAYER<span>PNG LAYER NUMBERING STUDIO</span></a>
+    <a class="brand" href="./">PAINT BY LAYER<span>SPOT COLOR & VECTOR SEPARATION STUDIO</span></a>
     <div class="top-actions">
       <button id="resetBtn" class="button ghost" type="button">Clear project</button>
       <button id="exportBtn" class="button dark" type="button" disabled>Export numbered PNG</button>
     </div>
   </header>
-
   <main class="shell">
     <section class="intro">
-      <p class="eyebrow">YOUR LAYERS. YOUR NUMBERS.</p>
-      <h1>Turn your PNG layers<br><em>into a paint guide.</em></h1>
-      <p class="intro-copy">Upload your own transparent PNG layers. Each PNG becomes one numbered color area while keeping its original shape and position.</p>
+      <p class="eyebrow">YOUR ARTWORK. YOUR INKS. YOUR VECTORS.</p>
+      <h1>Separate your colors.<br><em>Print every layer sharp.</em></h1>
+      <p class="intro-copy">Create spot-color separations from one image, or import your own transparent PNG layers. Trace each ink into real SVG vector paths, directly in your browser.</p>
     </section>
 
-    <section class="workspace">
-      <aside class="sidebar">
-        <div class="section-head">
-          <div><p class="eyebrow">01 / SOURCE FILES</p><h2>Your layers</h2></div>
-          <span id="layerCount" class="count">0 LAYERS</span>
-        </div>
-        <label class="dropzone" id="dropzone" for="fileInput">
-          <span class="upload-icon">＋</span>
-          <strong>Upload PNG layers</strong>
-          <span>Choose multiple transparent PNG files</span>
-          <small>Tip: use the same canvas size and alignment for every layer.</small>
-          <input id="fileInput" type="file" accept="image/png" multiple>
-        </label>
-        <label class="dropzone reference-upload" for="referenceInput"><span class="upload-icon">▧</span><strong>Add JPG / JPEG reference (optional)</strong><span>Use a photo or sketch behind your transparent layers</span><small id="referenceStatus">Not added. This image will not be numbered.</small><input id="referenceInput" type="file" accept="image/jpeg,.jpg,.jpeg"></label>
-        <div class="layer-toolbar">
-          <span>DETECTED LAYERS</span>
-          <button id="showAllBtn" class="text-button" type="button" disabled>Show all</button>
-        </div>
-        <div id="layersList" class="layers-list">
-          <div class="empty-state">Your uploaded PNG layers will appear here.</div>
-        </div>
-        <div class="note">
-          <strong>How numbering works</strong>
-          <p>One uploaded PNG = one number and one color swatch. If a PNG has separate islands, they still share the same number.</p>
-        </div>
-      </aside>
+    <nav class="workflow-tabs" aria-label="Choose workflow">
+      <button class="workflow-tab active" data-workflow="automatic" type="button"><span>01</span><strong>Automatic separation</strong><small>One image → multiple inks</small></button>
+      <button class="workflow-tab" data-workflow="manual" type="button"><span>02</span><strong>Import PNG layers</strong><small>One PNG → one SVG layer</small></button>
+    </nav>
 
-      <section class="preview-panel">
-        <div class="preview-header">
-          <div><p class="eyebrow">02 / CANVAS PREVIEW</p><h2 id="previewTitle">Your artwork</h2></div>
-          <div class="view-switch" role="group" aria-label="Preview mode">
-            <button class="view-btn active" data-view="color" type="button">Color</button>
-            <button class="view-btn" data-view="numbered" type="button">Numbered</button>
-            <button class="view-btn" data-view="layers" type="button">Layers</button>
-          </div>
+    <section id="automaticWorkspace" class="auto-workspace">
+      <aside class="auto-controls panel">
+        <div class="section-head"><div><p class="eyebrow">01 / SOURCE IMAGE</p><h2>Artwork input</h2></div></div>
+        <label class="dropzone" id="autoDropzone" for="autoFileInput">
+          <span class="upload-icon">＋</span><strong>Upload JPG, JPEG or PNG</strong>
+          <span>Choose one flattened artwork image</span><small>Original image is processed locally. Nothing is uploaded.</small>
+          <input id="autoFileInput" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg">
+        </label>
+        <div class="control-group">
+          <label for="inkCount"><strong>Number of spot colors</strong><span id="inkCountValue">4 inks</span></label>
+          <input id="inkCount" type="range" min="2" max="8" value="4">
+          <div class="range-labels"><span>2 inks</span><span>8 inks</span></div>
         </div>
-        <div class="canvas-wrap" id="canvasWrap">
-          <div class="canvas-empty">
-            <div class="canvas-mark">PBL</div>
-            <strong>Your canvas is waiting</strong>
-            <span>Upload PNG layers to build your paint-by-layer guide.</span>
-          </div>
-          <canvas id="previewCanvas" aria-label="Artwork preview"></canvas>
+        <label class="check-control"><input id="includeLightest" type="checkbox"><span><strong>Include lightest color as ink</strong><small>By default, the lightest color is treated as the paper.</small></span></label>
+        <div class="control-group">
+          <label for="speckleSize"><strong>Remove tiny speckles</strong><span id="speckleValue">0 px</span></label>
+          <input id="speckleSize" type="range" min="0" max="4" value="0">
+          <div class="range-labels"><span>Keep details</span><span>More cleanup</span></div>
         </div>
-        <div class="canvas-footer">
-          <span id="canvasInfo">NO ARTWORK LOADED</span>
-          <span>TRANSPARENT PNG LAYERS</span>
-        </div>
-        <div class="export-strip">
-          <div><strong>Ready to paint?</strong><span>Export the numbered template or save your original composite.</span></div>
-          <div class="export-buttons">
-            <button id="exportCompositeBtn" class="button light" type="button" disabled>Export color PNG</button>
-            <button id="exportGuideBtn" class="button light" type="button" disabled>Export color guide</button>
-          </div>
-        </div>
+        <button id="separateBtn" class="button dark full" type="button" disabled>Separate colors</button>
+        <p class="helper" id="autoStatus">Upload an image to begin. For best results, use illustrations, logos, or artwork with clear color regions.</p>
+      </aside>
+      <section class="auto-results panel">
+        <div class="preview-header"><div><p class="eyebrow">02 / SEPARATION PREVIEW</p><h2 id="autoPreviewTitle">Your separated artwork</h2></div><div class="view-switch"><button class="auto-view-btn active" data-auto-view="composite" type="button">Composite</button><button class="auto-view-btn" data-auto-view="separations" type="button">Separations</button></div></div>
+        <div class="canvas-wrap auto-canvas-wrap"><div class="canvas-empty" id="autoEmpty"><div class="canvas-mark">PBL</div><strong>Upload artwork to begin</strong><span>Your spot-color preview will appear here.</span></div><canvas id="autoCanvas" aria-label="Spot color separation preview"></canvas></div>
+        <div class="canvas-footer"><span id="autoCanvasInfo">NO IMAGE LOADED</span><span>SPOT COLOR SEPARATION</span></div>
+        <div class="ink-list-head"><strong>INK SEPARATIONS</strong><span id="autoInkCount">0 INKS</span></div>
+        <div id="autoInkList" class="auto-ink-list"><p class="empty-state">Your separated colors will appear here.</p></div>
+        <div class="export-strip"><div><strong>Vector export</strong><span>Download each ink as SVG, or export the full-color SVG.</span></div><div class="export-buttons"><button id="exportAllSvgBtn" class="button dark" type="button" disabled>Export all SVGs</button><button id="exportCompositeSvgBtn" class="button light" type="button" disabled>Combined SVG</button></div></div>
       </section>
     </section>
-    <footer><span>PAINT BY LAYER</span><span>MADE FOR YOUR ORIGINAL PNG LAYERS</span></footer>
+
+    <section id="manualWorkspace" class="workspace" hidden>
+      <aside class="sidebar">
+        <div class="section-head"><div><p class="eyebrow">01 / SOURCE FILES</p><h2>Your layers</h2></div><span id="layerCount" class="count">0 LAYERS</span></div>
+        <label class="dropzone" id="dropzone" for="fileInput"><span class="upload-icon">＋</span><strong>Upload PNG layers</strong><span>Choose multiple transparent PNG files</span><small>Tip: use the same canvas size and alignment for every layer.</small><input id="fileInput" type="file" accept="image/png" multiple></label>
+        <label class="dropzone reference-upload" for="referenceInput"><span class="upload-icon">▧</span><strong>Add JPG / JPEG reference (optional)</strong><span>Use a photo or sketch behind your transparent layers</span><small id="referenceStatus">Not added. This image will not be numbered.</small><input id="referenceInput" type="file" accept="image/jpeg,.jpg,.jpeg"></label>
+        <div class="layer-toolbar"><span>DETECTED LAYERS</span><button id="showAllBtn" class="text-button" type="button" disabled>Show all</button></div>
+        <div id="layersList" class="layers-list"><div class="empty-state">Your uploaded PNG layers will appear here.</div></div>
+        <div class="note"><strong>How numbering works</strong><p>One uploaded PNG = one number and one color swatch. If a PNG has separate islands, they still share the same number.</p></div>
+      </aside>
+      <section class="preview-panel">
+        <div class="preview-header"><div><p class="eyebrow">02 / CANVAS PREVIEW</p><h2 id="previewTitle">Your artwork</h2></div><div class="view-switch" role="group" aria-label="Preview mode"><button class="view-btn active" data-view="color" type="button">Color</button><button class="view-btn" data-view="numbered" type="button">Numbered</button><button class="view-btn" data-view="layers" type="button">Layers</button></div></div>
+        <div class="canvas-wrap" id="canvasWrap"><div class="canvas-empty"><div class="canvas-mark">PBL</div><strong>Your canvas is waiting</strong><span>Upload PNG layers to build your paint-by-layer guide.</span></div><canvas id="previewCanvas" aria-label="Artwork preview"></canvas></div>
+        <div class="canvas-footer"><span id="canvasInfo">NO ARTWORK LOADED</span><span>TRANSPARENT PNG LAYERS</span></div>
+        <div class="export-strip"><div><strong>Ready to paint?</strong><span>Export the numbered template, color guide, or vector SVG layers.</span></div><div class="export-buttons"><button id="exportCompositeBtn" class="button light" type="button" disabled>Export color PNG</button><button id="exportGuideBtn" class="button light" type="button" disabled>Export color guide</button><button id="exportManualSvgBtn" class="button dark" type="button" disabled>Export layer SVGs</button></div></div>
+      </section>
+    </section>
+    <footer><span>PAINT BY LAYER</span><span>LOCAL PROCESSING · SVG VECTOR OUTPUT</span></footer>
   </main>
   <script src="script.js"></script>
 </body>
