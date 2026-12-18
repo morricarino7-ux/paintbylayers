@@ -30,7 +30,7 @@
 
   function rgbHex(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
   function colorDistance(a,b){const dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2];return dr*dr*.299+dg*dg*.587+db*db*.114}
-  function separateImage(){if(!auto.image)return;const w=auto.width,h=auto.height,k=Number($("inkCount").value)+1;const source=document.createElement("canvas");source.width=w;source.height=h;const sx=source.getContext("2d",{willReadFrequently:true});sx.drawImage(auto.image,0,0,w,h);const pixels=sx.getImageData(0,0,w,h).data,samples=[];const total=w*h,stride=Math.max(1,Math.floor(total/45000));for(let p=0;p<total;p+=stride){const i=p*4;if(pixels[i+3]>8)samples.push([pixels[i],pixels[i+1],pixels[i+2]])}if(!samples.length)return;let centers=[samples[0]];while(centers.length<k){let best=null,bestD=-1;for(let i=0;i<samples.length;i+=Math.max(1,Math.floor(samples.length/10000))){const s=samples[i];let d=Infinity;for(const c of centers)d=Math.min(d,colorDistance(s,c));if(d>bestD){bestD=d;best=s}}centers.push([...best])}for(let iter=0;iter<10;iter++){const sums=Array.from({length:k},()=>[0,0,0,0]);for(const s of samples){let bi=0,bd=Infinity;for(let j=0;j<k;j++){const d=colorDistance(s,centers[j]);if(d<bd){bd=d;bi=j}}const a=sums[bi];a[0]+=s[0];a[1]+=s[1];a[2]+=s[2];a[3]++}centers=centers.map((c,j)=>sums[j][3]?[sums[j][0]/sums[j][3],sums[j][1]/sums[j][3],sums[j][2]/sums[j][3]]:c)}const masks=Array.from({length:k},()=>new Uint8Array(total));for(let p=0;p<total;p++){const i=p*4;if(pixels[i+3]<=8)continue;const rgb=[pixels[i],pixels[i+1],pixels[i+2]];let bi=0,bd=Infinity;for(let j=0;j<k;j++){const d=colorDistance(rgb,centers[j]);if(d<bd){bd=d;bi=j}}masks[bi][p]=1}const order=centers.map((c,i)=>({c,i,lum:c[0]*.2126+c[1]*.7152+c[2]*.0722})).sort((a,b)=>a.lum-b.lum);auto.baseColor=rgbHex(...order[0].c);$("baseColorPicker").value=auto.baseColor;$("baseColorHex").value=auto.baseColor.toUpperCase();auto.inks=order.slice(1).map((o,idx)=>({id:idx,color:rgbHex(...o.c),mask:masks[o.i],visible:true,coverage:masks[o.i].reduce((a,v)=>a+v,0)/total}));const speck=Number($("speckleSize").value);if(speck>0)auto.inks.forEach(ink=>removeSpeckles(ink.mask,w,h,speck));auto.processed=true;auto.facets=null;buildFacetMap();auto.stage="quantized";document.querySelectorAll(".stage-btn").forEach(b=>b.classList.toggle("active",b.dataset.stage==="quantized"));refreshStageInkFilter();renderAutoList();renderAuto();$("autoStatus").textContent="Separation complete. Review the ink colors, then export SVG film positives or the combined color SVG.";$("exportAllSvgBtn").disabled=false;$("exportCompositeSvgBtn").disabled=false;$("exportPngBtn").disabled=false;$("exportPaletteBtn").disabled=false}
+  function separateImage(){if(!auto.image)return;const w=auto.width,h=auto.height,k=Number($("inkCount").value)+1;const source=document.createElement("canvas");source.width=w;source.height=h;const sx=source.getContext("2d",{willReadFrequently:true});sx.drawImage(auto.image,0,0,w,h);const pixels=sx.getImageData(0,0,w,h).data,samples=[];const total=w*h,stride=Math.max(1,Math.floor(total/45000));for(let p=0;p<total;p+=stride){const i=p*4;if(pixels[i+3]>8)samples.push([pixels[i],pixels[i+1],pixels[i+2]])}if(!samples.length)return;let centers=[samples[0]];while(centers.length<k){let best=null,bestD=-1;for(let i=0;i<samples.length;i+=Math.max(1,Math.floor(samples.length/10000))){const s=samples[i];let d=Infinity;for(const c of centers)d=Math.min(d,colorDistance(s,c));if(d>bestD){bestD=d;best=s}}centers.push([...best])}for(let iter=0;iter<10;iter++){const sums=Array.from({length:k},()=>[0,0,0,0]);for(const s of samples){let bi=0,bd=Infinity;for(let j=0;j<k;j++){const d=colorDistance(s,centers[j]);if(d<bd){bd=d;bi=j}}const a=sums[bi];a[0]+=s[0];a[1]+=s[1];a[2]+=s[2];a[3]++}centers=centers.map((c,j)=>sums[j][3]?[sums[j][0]/sums[j][3],sums[j][1]/sums[j][3],sums[j][2]/sums[j][3]]:c)}const masks=Array.from({length:k},()=>new Uint8Array(total));for(let p=0;p<total;p++){const i=p*4;if(pixels[i+3]<=8)continue;const rgb=[pixels[i],pixels[i+1],pixels[i+2]];let bi=0,bd=Infinity;for(let j=0;j<k;j++){const d=colorDistance(rgb,centers[j]);if(d<bd){bd=d;bi=j}}masks[bi][p]=1}const order=centers.map((c,i)=>({c,i,lum:c[0]*.2126+c[1]*.7152+c[2]*.0722})).sort((a,b)=>a.lum-b.lum);auto.baseColor=rgbHex(...order[0].c);$("baseColorPicker").value=auto.baseColor;$("baseColorHex").value=auto.baseColor.toUpperCase();auto.inks=order.slice(1).map((o,idx)=>({id:idx,color:rgbHex(...o.c),mask:masks[o.i],visible:true,coverage:masks[o.i].reduce((a,v)=>a+v,0)/total}));const speck=Number($("speckleSize").value);if(speck>0)auto.inks.forEach(ink=>removeSpeckles(ink.mask,w,h,speck));auto.processed=true;auto.facets=null;buildFacetMap();auto.stage="quantized";document.querySelectorAll(".stage-btn").forEach(b=>b.classList.toggle("active",b.dataset.stage==="quantized"));refreshStageInkFilter();renderAutoList();renderAuto();$("autoStatus").textContent="Separation complete. Review the ink colors, then export SVG film positives or the combined color SVG.";$("exportAllSvgBtn").disabled=false;$("exportCompositeSvgBtn").disabled=false;$("exportPngBtn").disabled=false;$("exportPaletteBtn").disabled=false;$("exportTransferSvgBtn").disabled=false}
   function removeSpeckles(mask,w,h,minSize){const seen=new Uint8Array(mask.length),q=new Int32Array(mask.length);for(let p=0;p<mask.length;p++){if(!mask[p]||seen[p])continue;let a=0,b=0;q[b++]=p;seen[p]=1;while(a<b){const z=q[a++],x=z%w,y=(z/w)|0;for(const v of [z-1,z+1,z-w,z+w]){if(v<0||v>=mask.length)continue;const vx=v%w,vy=(v/w)|0;if(Math.abs(vx-x)+Math.abs(vy-y)!==1)continue;if(mask[v]&&!seen[v]){seen[v]=1;q[b++]=v}}}if(b<=minSize*minSize)for(let j=0;j<b;j++)mask[q[j]]=0}}
   function renderAutoList(){const box=$("autoInkList");box.innerHTML="";$("autoInkCount").textContent=auto.inks.length+" INKS";auto.inks.forEach((ink,i)=>{const row=document.createElement("div");row.className="ink-row"+(ink.visible?"":" hidden");const sw=document.createElement("div");sw.className="ink-swatch";sw.style.background=ink.color;const info=document.createElement("div");info.className="ink-info";const strong=document.createElement("strong");strong.textContent="Ink "+String(i+1).padStart(2,"0");const small=document.createElement("small");small.textContent=(ink.coverage*100).toFixed(1)+"% coverage";info.append(strong,small);const color=document.createElement("input");color.type="color";color.value=ink.color;color.title="Pick ink color";const hex=document.createElement("input");hex.type="text";hex.className="ink-hex";hex.value=ink.color.toUpperCase();hex.maxLength=7;hex.setAttribute("aria-label","Ink "+(i+1)+" HEX color code");color.addEventListener("input",()=>{ink.color=color.value.toLowerCase();hex.value=ink.color.toUpperCase();sw.style.background=ink.color;renderAuto()});hex.addEventListener("change",()=>{let value=hex.value.trim();if(!value.startsWith("#"))value="#"+value;if(/^#[0-9a-fA-F]{6}$/.test(value)){ink.color=value.toLowerCase();color.value=ink.color;hex.value=ink.color.toUpperCase();sw.style.background=ink.color;renderAuto()}else{hex.value=ink.color.toUpperCase()}});const eye=document.createElement("button");eye.type="button";eye.textContent=ink.visible?"◉":"○";eye.title="Show or hide ink";eye.addEventListener("click",()=>{ink.visible=!ink.visible;renderAutoList();renderAuto()});row.append(sw,info,hex,color,eye);box.append(row)})}
   const stageNames={quantized:"Quantized Image",reduction:"Facet Reduction",tracing:"Border Tracing",segmentation:"Border Segmentation",placement:"Color Placement",final:"Final Output"};
@@ -89,22 +89,126 @@
       regions.push({size:b,x:sx/b,y:sy/b});
     }return regions;
   }
-  function drawFacetLines(inkFilter,segmented){
+  // Trace shared facet boundaries as continuous polylines. Each grid edge is stored once,
+  // so adjacent facets cannot create doubled or misaligned outlines.
+  function buildBoundaryPaths(inkFilter){
     if(!auto.facets)buildFacetMap();
-    autoCtx.fillStyle="#fff";autoCtx.fillRect(0,0,auto.width,auto.height);
-    autoCtx.strokeStyle="#171713";autoCtx.lineWidth=segmented?Math.max(1.25,Math.min(auto.width,auto.height)/850):Math.max(1,Math.min(auto.width,auto.height)/1200);
-    autoCtx.lineJoin="round";autoCtx.lineCap="round";autoCtx.beginPath();
     const w=auto.width,h=auto.height,labels=auto.facets.labels;
     const selected=inkFilter==="all"?null:Number(inkFilter);
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,v=labels[p],isTarget=selected===null||v===selected;
-      if(x+1<w){const next=labels[p+1],draw=selected===null?v!==next:(v===selected)!==(next===selected);if(draw){autoCtx.moveTo(x+1,y);autoCtx.lineTo(x+1,y+1)}}
-      else if(isTarget){autoCtx.moveTo(x+1,y);autoCtx.lineTo(x+1,y+1)}
-      if(y+1<h){const next=labels[p+w],draw=selected===null?v!==next:(v===selected)!==(next===selected);if(draw){autoCtx.moveTo(x,y+1);autoCtx.lineTo(x+1,y+1)}}
-      else if(isTarget){autoCtx.moveTo(x,y+1);autoCtx.lineTo(x+1,y+1)}
-      if(x===0&&isTarget){autoCtx.moveTo(x,y);autoCtx.lineTo(x,y+1)}
-      if(y===0&&isTarget){autoCtx.moveTo(x,y);autoCtx.lineTo(x+1,y)}
-    }autoCtx.stroke();
-    if(segmented){autoCtx.strokeStyle="#171713";autoCtx.lineWidth=Math.max(1.5,Math.min(w,h)/650);autoCtx.strokeRect(.5,.5,w-1,h-1)}
+    const horizontal=new Uint8Array(w*(h+1));
+    const vertical=new Uint8Array((w+1)*h);
+    const visitedH=new Uint8Array(horizontal.length);
+    const visitedV=new Uint8Array(vertical.length);
+    const visibleLabel=label=>label===auto.inks.length||(auto.inks[label]&&auto.inks[label].visible);
+    const shouldDraw=(a,b)=>{
+      if(selected!==null)return auto.inks[selected]?.visible&&((a===selected)!==(b===selected));
+      return a!==b&&visibleLabel(a)&&visibleLabel(b);
+    };
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        const p=y*w+x,label=labels[p];
+        if(x+1<w&&shouldDraw(label,labels[p+1]))vertical[y*(w+1)+x+1]=1;
+        if(y+1<h&&shouldDraw(label,labels[p+w]))horizontal[(y+1)*w+x]=1;
+        if(x===0&&visibleLabel(label))vertical[y*(w+1)]=1;
+        if(x===w-1&&visibleLabel(label))vertical[y*(w+1)+w]=1;
+        if(y===0&&visibleLabel(label))horizontal[x]=1;
+        if(y===h-1&&visibleLabel(label))horizontal[h*w+x]=1;
+      }
+    }
+    const incident=(x,y)=>{
+      const out=[];
+      if(x>0){const i=y*w+x-1;if(horizontal[i])out.push([0,i,x-1,y])}
+      if(x<w){const i=y*w+x;if(horizontal[i])out.push([0,i,x+1,y])}
+      if(y>0){const i=(y-1)*(w+1)+x;if(vertical[i])out.push([1,i,x,y-1])}
+      if(y<h){const i=y*(w+1)+x;if(vertical[i])out.push([1,i,x,y+1])}
+      return out;
+    };
+    const isVisited=e=>e[0]===0?visitedH[e[1]]:visitedV[e[1]];
+    const markVisited=e=>{if(e[0]===0)visitedH[e[1]]=1;else visitedV[e[1]]=1};
+    const paths=[];
+    const walk=(sx,sy,first)=>{
+      const pts=[[sx,sy]];let x=sx,y=sy,e=first,guard=0;
+      while(e&&guard++<w+h+200000){
+        if(isVisited(e))break;
+        markVisited(e);
+        x=e[2];y=e[3];pts.push([x,y]);
+        if(x===sx&&y===sy)break;
+        const around=incident(x,y);
+        if(around.length!==2)break;
+        const next=around.find(v=>!isVisited(v));
+        if(!next)break;
+        e=next;
+      }
+      if(pts.length>1)paths.push(pts);
+    };
+    // Start at endpoints and junctions first, preventing a path from being joined
+    // through a multi-way intersection.
+    for(let y=0;y<=h;y++)for(let x=0;x<=w;x++){
+      const around=incident(x,y);
+      if(around.length!==2)for(const e of around)if(!isVisited(e))walk(x,y,e);
+    }
+    // Any remaining edges belong to closed contours.
+    for(let y=0;y<=h;y++)for(let x=0;x<w;x++){
+      const i=y*w+x;if(horizontal[i]&&!visitedH[i])walk(x,y,[0,i,x+1,y]);
+    }
+    for(let y=0;y<h;y++)for(let x=0;x<=w;x++){
+      const i=y*(w+1)+x;if(vertical[i]&&!visitedV[i])walk(x,y,[1,i,x,y+1]);
+    }
+    return paths;
+  }
+  function reduceBoundaryPath(points,passes){
+    let result=points;
+    for(let pass=0;pass<passes;pass++){
+      if(result.length<=5)break;
+      const next=[result[0]];
+      for(let i=1;i<result.length-2;i+=2){
+        const a=result[i],b=result[i+1];
+        const onOuter=p=>p[0]===0||p[1]===0||p[0]===auto.width||p[1]===auto.height;
+        if(onOuter(a)||onOuter(b)){next.push(a,b)}
+        else next.push([(a[0]+b[0])/2,(a[1]+b[1])/2]);
+      }
+      next.push(result[result.length-1]);
+      result=next;
+    }
+    return result;
+  }
+  function drawBoundaryPath(ctx,points,smooth){
+    if(!points.length)return;
+    const pts=smooth?reduceBoundaryPath(points,2):points;
+    ctx.moveTo(pts[0][0],pts[0][1]);
+    if(smooth&&pts.length>3){
+      for(let i=1;i<pts.length-1;i++){
+        const a=pts[i],b=pts[i+1],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+        ctx.quadraticCurveTo(a[0],a[1],mx,my);
+      }
+      ctx.lineTo(pts[pts.length-1][0],pts[pts.length-1][1]);
+    }else{
+      for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
+    }
+    if(pts.length>2&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1])ctx.closePath();
+  }
+  function drawFacetLines(inkFilter,segmented){
+    autoCtx.fillStyle="#fff";autoCtx.fillRect(0,0,auto.width,auto.height);
+    autoCtx.strokeStyle="#171713";
+    autoCtx.lineWidth=Math.max(1,Math.min(auto.width,auto.height)/(segmented?900:1200));
+    autoCtx.lineJoin="round";autoCtx.lineCap="round";autoCtx.beginPath();
+    const paths=buildBoundaryPaths(inkFilter);
+    paths.forEach(path=>drawBoundaryPath(autoCtx,path,segmented));
+    autoCtx.stroke();
+  }
+  function boundaryPathSvg(points,smooth){
+    const pts=smooth?reduceBoundaryPath(points,2):points;
+    if(!pts.length)return "";
+    let d="M "+pts[0][0].toFixed(2)+" "+pts[0][1].toFixed(2)+" ";
+    if(smooth&&pts.length>3){
+      for(let i=1;i<pts.length-1;i++){
+        const a=pts[i],b=pts[i+1],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+        d+="Q "+a[0].toFixed(2)+" "+a[1].toFixed(2)+" "+mx.toFixed(2)+" "+my.toFixed(2)+" ";
+      }
+      const last=pts[pts.length-1];d+="L "+last[0].toFixed(2)+" "+last[1].toFixed(2)+" ";
+    }else for(let i=1;i<pts.length;i++)d+="L "+pts[i][0]+" "+pts[i][1]+" ";
+    if(pts.length>2&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1])d+="Z";
+    return d;
   }
   function drawFacetNumbers(inkFilter){
     if(!auto.facets)buildFacetMap();
@@ -136,8 +240,11 @@
       autoCtx.putImageData(out,0,0);
     }else if(stage==="tracing"||stage==="segmentation"){
       drawFacetLines(selected,stage==="segmentation");
-    }else if(stage==="placement"||stage==="final"){
+    }else if(stage==="placement"){
       drawFacetLines(selected,true);drawFacetNumbers(selected);
+    }else if(stage==="final"){
+      drawFacetLines(selected,true);
+      if($("showFacetNumbers").checked)drawFacetNumbers(selected);
     }else{
       paintAutoComposite(visible);
       if(auto.view==="separations"){
@@ -153,11 +260,19 @@
   function hexRgb(hex){return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]}
   function refreshStageInkFilter(){const select=$("stageInkFilter"),value=select.value;select.innerHTML='<option value="all">All inks</option>'+auto.inks.map((ink,i)=>'<option value="'+i+'">Ink '+String(i+1).padStart(2,"0")+'</option>').join("");if([...select.options].some(o=>o.value===value))select.value=value}
   function exportAutoPng(){const previous=auto.stage,previousView=auto.view;auto.stage="final";auto.view="composite";renderAuto();autoCanvas.toBlob(blob=>{if(blob)downloadBlob(blob,"paint-by-layer-final-output.png");else alert("Could not export PNG.");auto.stage=previous;auto.view=previousView;renderAuto()},"image/png")}
+  function exportTransferSvg(){
+    if(!auto.processed)return;
+    const selected=$("stageInkFilter").value;
+    const paths=buildBoundaryPaths(selected).map(p=>boundaryPathSvg(p,true)).filter(Boolean);
+    const width=auto.width,height=auto.height;
+    const svg='<?xml version="1.0" encoding="UTF-8"?>\\n<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><title>Paint by Layer — transfer outline</title><rect width="100%" height="100%" fill="#ffffff"/><g fill="none" stroke="#171713" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">'+paths.map(d=>'<path d="'+d+'"/>').join("")+'</g></svg>';
+    downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-transfer-outline.svg");
+  }
   function exportPalette(){const pad=28,row=58,w=620,h=pad*2+auto.inks.length*row+70,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fbfaf6";x.fillRect(0,0,w,h);x.fillStyle="#171713";x.font="bold 20px Arial";x.fillText("PAINT BY LAYER — INK PALETTE",pad,36);x.fillStyle=auto.baseColor;x.fillRect(pad,52,28,28);x.fillStyle="#171713";x.font="13px Arial";x.fillText("BASE / PAPER  "+auto.baseColor.toUpperCase(),pad+42,71);auto.inks.forEach((ink,i)=>{const y=104+i*row;x.fillStyle=ink.color;x.fillRect(pad,y,34,34);x.strokeStyle="#0002";x.strokeRect(pad,y,34,34);x.fillStyle="#171713";x.font="bold 13px Arial";x.fillText("INK "+String(i+1).padStart(2,"0"),pad+52,y+14);x.font="12px monospace";x.fillStyle="#77746b";x.fillText(ink.color.toUpperCase(),pad+52,y+31)});downloadCanvas(c,"paint-by-layer-palette.png")}
   function exportAutoSvgs(){auto.inks.forEach((ink,i)=>{const paths=traceMask(ink.mask,auto.width,auto.height);downloadBlob(new Blob([svgDoc(paths,auto.width,auto.height,"#000000","Ink "+(i+1)+" film positive")],{type:"image/svg+xml"}),"ink-"+String(i+1).padStart(2,"0")+"-film-positive.svg")})}
   function exportCompositeSvg(){let body='<rect width="100%" height="100%" fill="'+auto.baseColor+'"/>';auto.inks.forEach(ink=>{if(!ink.visible)return;body+='<path fill="'+ink.color+'" fill-rule="evenodd" d="'+traceMask(ink.mask,auto.width,auto.height)+'"/>'});const svg='<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+auto.width+'" height="'+auto.height+'" viewBox="0 0 '+auto.width+' '+auto.height+'">'+body+"</svg>";downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-combined.svg")}
   $("exportBtn").addEventListener("click",()=>downloadCanvas(numberedManual(),"paint-by-layer-numbered.png"));$("exportCompositeBtn").addEventListener("click",()=>downloadCanvas(compositeManual(),"paint-by-layer-color.png"));$("exportGuideBtn").addEventListener("click",()=>downloadCanvas(guideCanvas(),"paint-by-layer-color-guide.png"));$("exportManualSvgBtn").addEventListener("click",exportManualSvgs);$("showAllBtn").addEventListener("click",()=>{state.layers.forEach(l=>l.visible=true);renderList();renderManual()});
-  $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=state.height=0;state.reference=null;$("fileInput").value="";$("referenceInput").value="";$("referenceStatus").textContent="Not added. This image will not be numbered.";renderList();renderManual();auto.image=null;auto.inks=[];auto.facets=null;auto.processed=false;$("autoFileInput").value="";$("separateBtn").disabled=true;$("exportAllSvgBtn").disabled=true;$("exportCompositeSvgBtn").disabled=true;$("exportPngBtn").disabled=true;$("exportPaletteBtn").disabled=true;$("autoCanvas").classList.remove("ready");$("autoEmpty").hidden=false;$("autoInkList").innerHTML='<p class="empty-state">Your separated colors will appear here.</p>';$("autoInkCount").textContent="0 INKS";$("autoCanvasInfo").textContent="NO IMAGE LOADED"});
+  $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=state.height=0;state.reference=null;$("fileInput").value="";$("referenceInput").value="";$("referenceStatus").textContent="Not added. This image will not be numbered.";renderList();renderManual();auto.image=null;auto.inks=[];auto.facets=null;auto.processed=false;$("autoFileInput").value="";$("separateBtn").disabled=true;$("exportAllSvgBtn").disabled=true;$("exportCompositeSvgBtn").disabled=true;$("exportPngBtn").disabled=true;$("exportPaletteBtn").disabled=true;$("exportTransferSvgBtn").disabled=true;$("autoCanvas").classList.remove("ready");$("autoEmpty").hidden=false;$("autoInkList").innerHTML='<p class="empty-state">Your separated colors will appear here.</p>';$("autoInkCount").textContent="0 INKS";$("autoCanvasInfo").textContent="NO IMAGE LOADED"});
   $("fileInput").addEventListener("change",e=>addFiles(e.target.files));$("referenceInput").addEventListener("change",e=>addReference(e.target.files[0]));document.querySelectorAll(".view-btn").forEach(b=>b.addEventListener("click",()=>{state.view=b.dataset.view;document.querySelectorAll(".view-btn").forEach(x=>x.classList.toggle("active",x===b));renderManual()}));
   $("inkCount").addEventListener("input",e=>$("inkCountValue").textContent=e.target.value+" inks");$("speckleSize").addEventListener("input",e=>$("speckleValue").textContent=e.target.value+" px");
   $("chooseAutoImage").addEventListener("click",()=>{$("autoFileInput").click()});
@@ -166,7 +281,7 @@
   $("autoFileInput").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith("image/")&&!/\.(jpe?g|png|webp)$/i.test(f.name)){$("autoStatus").textContent="Unsupported file. Please choose a JPG, PNG, or WebP image.";e.target.value="";return}try{auto.image=await loadImage(f);const scale=Math.min(1,1800/Math.max(auto.image.naturalWidth,auto.image.naturalHeight),Math.sqrt(1800000/(auto.image.naturalWidth*auto.image.naturalHeight)));auto.width=Math.max(1,Math.round(auto.image.naturalWidth*scale));auto.height=Math.max(1,Math.round(auto.image.naturalHeight*scale));auto.sourceName=f.name;auto.processed=false;$("separateBtn").disabled=false;$("autoStatus").textContent="Loaded "+f.name+" ("+auto.image.naturalWidth+" × "+auto.image.naturalHeight+" px). Processing size: "+auto.width+" × "+auto.height+" px. Choose your ink count and separate.";autoCanvas.classList.remove("ready");$("autoEmpty").hidden=false;$("autoCanvasInfo").textContent=auto.width+" × "+auto.height+" PX"}catch(err){console.error("Image upload failed:",err);$("autoStatus").textContent="Could not open this image. Please try a JPG or PNG file. Details: "+err.message}finally{e.target.value=""}});
   $("separateBtn").addEventListener("click",()=>{try{$("separateBtn").disabled=true;$("separateBtn").textContent="Separating…";setTimeout(()=>{try{separateImage()}catch(e){console.error(e);alert("Separation failed: "+e.message)}finally{$("separateBtn").disabled=false;$("separateBtn").textContent="Separate colors"}},30)}catch(e){alert(e.message)}});
   document.querySelectorAll(".auto-view-btn").forEach(b=>b.addEventListener("click",()=>{auto.view=b.dataset.autoView;document.querySelectorAll(".auto-view-btn").forEach(x=>x.classList.toggle("active",x===b));renderAuto()}));
-  $("exportAllSvgBtn").addEventListener("click",exportAutoSvgs);$("exportCompositeSvgBtn").addEventListener("click",exportCompositeSvg);$("exportPngBtn").addEventListener("click",exportAutoPng);$("exportPaletteBtn").addEventListener("click",exportPalette);$("stageInkFilter").addEventListener("change",renderAuto);$("facetReduction").addEventListener("input",e=>{ $("facetReductionValue").textContent=e.target.value+" level";auto.facets=null;if(auto.processed){buildFacetMap();renderAuto()}});document.querySelectorAll(".stage-btn").forEach(b=>b.addEventListener("click",()=>{auto.stage=b.dataset.stage;document.querySelectorAll(".stage-btn").forEach(x=>x.classList.toggle("active",x===b));renderAuto()}));
+  $("exportAllSvgBtn").addEventListener("click",exportAutoSvgs);$("exportCompositeSvgBtn").addEventListener("click",exportCompositeSvg);$("exportPngBtn").addEventListener("click",exportAutoPng);$("exportPaletteBtn").addEventListener("click",exportPalette);$("exportTransferSvgBtn").addEventListener("click",exportTransferSvg);$("showFacetNumbers").addEventListener("change",renderAuto);$("stageInkFilter").addEventListener("change",renderAuto);$("facetReduction").addEventListener("input",e=>{ $("facetReductionValue").textContent=e.target.value+" level";auto.facets=null;if(auto.processed){buildFacetMap();renderAuto()}});document.querySelectorAll(".stage-btn").forEach(b=>b.addEventListener("click",()=>{auto.stage=b.dataset.stage;document.querySelectorAll(".stage-btn").forEach(x=>x.classList.toggle("active",x===b));renderAuto()}));
   document.querySelectorAll(".workflow-tab").forEach(b=>b.addEventListener("click",()=>{const autoMode=b.dataset.workflow==="automatic";document.querySelectorAll(".workflow-tab").forEach(x=>x.classList.toggle("active",x===b));$("automaticWorkspace").hidden=!autoMode;$("manualWorkspace").hidden=autoMode}));
   const dz=$("dropzone");["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("drag")}));["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("drag")}));dz.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
   const adz=$("autoDropzone");["dragenter","dragover"].forEach(ev=>adz.addEventListener(ev,e=>{e.preventDefault();adz.classList.add("drag")}));["dragleave","drop"].forEach(ev=>adz.addEventListener(ev,e=>{e.preventDefault();adz.classList.remove("drag")}));adz.addEventListener("drop",e=>{const f=[...e.dataTransfer.files].find(x=>x.type.startsWith("image/"));if(f){const dt=new DataTransfer();dt.items.add(f);$("autoFileInput").files=dt.files;$("autoFileInput").dispatchEvent(new Event("change"))}});
