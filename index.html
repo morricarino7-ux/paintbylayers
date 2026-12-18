@@ -31,11 +31,11 @@
     <section id="automaticWorkspace" class="auto-workspace">
       <aside class="auto-controls panel">
         <div class="section-head"><div><p class="eyebrow">01 / SOURCE IMAGE</p><h2>Artwork input</h2></div></div>
-        <label class="dropzone" id="autoDropzone" for="autoFileInput">
+        <div class="dropzone" id="autoDropzone">
           <span class="upload-icon">＋</span><strong>Upload JPG, JPEG or PNG</strong>
           <span>Choose one flattened artwork image</span><small>Original image is processed locally. Nothing is uploaded.</small>
-          <input id="autoFileInput" type="file" accept="image/*">
-        </label>
+          <input id="autoFileInput" class="file-picker" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+        </div>
         <div class="control-group">
           <label for="inkCount"><strong>Number of spot colors</strong><span id="inkCountValue">4 inks</span></label>
           <input id="inkCount" type="range" min="2" max="8" value="4">
