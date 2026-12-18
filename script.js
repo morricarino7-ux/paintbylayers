@@ -1,8 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const fileInput = $("fileInput"), dropzone = $("dropzone"), list = $("layersList");
+  const fileInput = $("fileInput"), referenceInput = $("referenceInput"), dropzone = $("dropzone"), list = $("layersList");
   const canvas = $("previewCanvas"), ctx = canvas.getContext("2d", {willReadFrequently:true});
-  const state = { layers: [], view: "color", width: 0, height: 0 };
+  const state = { layers: [], view: "color", width: 0, height: 0, reference: null };
   const empty = document.querySelector(".canvas-empty");
 
   function setEnabled(on) {
@@ -21,6 +21,12 @@
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`Could not load ${file.name}`)); };
       img.src = url;
     });
+  }
+  async function addReference(file) {
+    if (!file) return;
+    if (!(file.type === "image/jpeg" || /\\.jpe?g$/i.test(file.name))) { alert("Please choose a JPG or JPEG reference image."); return; }
+    try { state.reference = await loadImage(file); $("referenceStatus").textContent = "Added: " + file.name + " (reference only)"; render(); }
+    catch (e) { alert(e.message); }
   }
   function averageColor(img) {
     const c = document.createElement("canvas"); c.width = Math.min(img.naturalWidth,256); c.height = Math.min(img.naturalHeight,256);
@@ -67,6 +73,7 @@
   }
   function compositeCanvas(){
     const c=document.createElement("canvas");c.width=state.width;c.height=state.height;const x=c.getContext("2d");
+    if (state.reference) x.drawImage(state.reference,0,0,state.width,state.height);
     state.layers.forEach(layer=>{if(layer.visible)x.drawImage(layer.img,0,0,state.width,state.height);});
     return c;
   }
@@ -148,6 +155,7 @@
     }else{
       const c=document.createElement("canvas");c.width=state.width;c.height=state.height;const x=c.getContext("2d");
       x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+      if (state.reference) x.drawImage(state.reference,0,0,c.width,c.height);
       state.layers.forEach((l,i)=>{if(l.visible){x.globalAlpha=1;x.drawImage(l.img,0,0);}});
       ctx.drawImage(c,0,0);
     }
@@ -172,8 +180,9 @@
   $("exportCompositeBtn").addEventListener("click",()=>downloadCanvas(compositeCanvas(),"paint-by-layer-color.png"));
   $("exportGuideBtn").addEventListener("click",()=>downloadCanvas(guideCanvas(),"paint-by-layer-color-guide.png"));
   $("showAllBtn").addEventListener("click",()=>{state.layers.forEach(l=>l.visible=true);renderList();render();});
-  $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=0;state.height=0;fileInput.value="";renderList();render();});
+  $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=0;state.height=0;state.reference=null;fileInput.value="";referenceInput.value="";$("referenceStatus").textContent="Not added. This image will not be numbered.";renderList();render();});
   fileInput.addEventListener("change",e=>addFiles(e.target.files));
+  referenceInput.addEventListener("change",e=>addReference(e.target.files[0]));
   document.querySelectorAll(".view-btn").forEach(btn=>btn.addEventListener("click",()=>{
     state.view=btn.dataset.view;document.querySelectorAll(".view-btn").forEach(b=>b.classList.toggle("active",b===btn));render();
   }));
