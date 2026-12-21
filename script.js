@@ -331,7 +331,7 @@
       body+='<path fill="'+ink.color+'" fill-rule="evenodd" d="'+traceMask(ink.mask,auto.width,auto.height)+'"/>';
     });
     body+='</g>';
-    const svg='<?xml version="1.0" encoding="UTF-8"?>\\n<svg xmlns="http://www.w3.org/2000/svg" width="'+exportWidth+'px" height="'+exportHeight+'px" viewBox="0 0 '+exportWidth+' '+exportHeight+'">'+body+'</svg>';
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+exportWidth+'px" height="'+exportHeight+'px" viewBox="0 0 '+exportWidth+' '+exportHeight+'">'+body+'</svg>';
     downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-combined-2000x3000.svg");
   }
   $("exportBtn").addEventListener("click",()=>downloadCanvas(numberedManual(),"paint-by-layer-numbered.png"));$("exportCompositeBtn").addEventListener("click",()=>downloadCanvas(compositeManual(),"paint-by-layer-color.png"));$("exportGuideBtn").addEventListener("click",()=>downloadCanvas(guideCanvas(),"paint-by-layer-color-guide.png"));$("exportManualSvgBtn").addEventListener("click",exportManualSvgs);$("showAllBtn").addEventListener("click",()=>{state.layers.forEach(l=>l.visible=true);renderList();renderManual()});
