@@ -319,7 +319,21 @@
   }
   function exportPalette(){const pad=28,row=58,w=620,h=pad*2+auto.inks.length*row+70,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fbfaf6";x.fillRect(0,0,w,h);x.fillStyle="#171713";x.font="bold 20px Arial";x.fillText("PAINT BY LAYER — INK PALETTE",pad,36);x.fillStyle=auto.baseColor;x.fillRect(pad,52,28,28);x.fillStyle="#171713";x.font="13px Arial";x.fillText("BASE / PAPER  "+auto.baseColor.toUpperCase(),pad+42,71);auto.inks.forEach((ink,i)=>{const y=104+i*row;x.fillStyle=ink.color;x.fillRect(pad,y,34,34);x.strokeStyle="#0002";x.strokeRect(pad,y,34,34);x.fillStyle="#171713";x.font="bold 13px Arial";x.fillText("INK "+String(i+1).padStart(2,"0"),pad+52,y+14);x.font="12px monospace";x.fillStyle="#77746b";x.fillText(ink.color.toUpperCase(),pad+52,y+31)});downloadCanvas(c,"paint-by-layer-palette.png")}
   function exportAutoSvgs(){auto.inks.forEach((ink,i)=>{const paths=traceMask(ink.mask,auto.width,auto.height);downloadBlob(new Blob([svgDoc(paths,auto.width,auto.height,"#000000","Ink "+(i+1)+" film positive")],{type:"image/svg+xml"}),"ink-"+String(i+1).padStart(2,"0")+"-film-positive.svg")})}
-  function exportCompositeSvg(){let body='<rect width="100%" height="100%" fill="'+auto.baseColor+'"/>';auto.inks.forEach(ink=>{if(!ink.visible)return;body+='<path fill="'+ink.color+'" fill-rule="evenodd" d="'+traceMask(ink.mask,auto.width,auto.height)+'"/>'});const svg='<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+auto.width+'" height="'+auto.height+'" viewBox="0 0 '+auto.width+' '+auto.height+'">'+body+"</svg>";downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-combined.svg")}
+  function exportCompositeSvg(){
+    if(!auto.processed)return;
+    const exportWidth=2000,exportHeight=3000;
+    const scale=Math.min(exportWidth/auto.width,exportHeight/auto.height);
+    const offsetX=(exportWidth-auto.width*scale)/2;
+    const offsetY=(exportHeight-auto.height*scale)/2;
+    let body='<rect width="'+exportWidth+'" height="'+exportHeight+'" fill="'+auto.baseColor+'"/><g transform="translate('+offsetX.toFixed(4)+' '+offsetY.toFixed(4)+') scale('+scale.toFixed(6)+')">';
+    auto.inks.forEach(ink=>{
+      if(!ink.visible)return;
+      body+='<path fill="'+ink.color+'" fill-rule="evenodd" d="'+traceMask(ink.mask,auto.width,auto.height)+'"/>';
+    });
+    body+='</g>';
+    const svg='<?xml version="1.0" encoding="UTF-8"?>\\n<svg xmlns="http://www.w3.org/2000/svg" width="'+exportWidth+'px" height="'+exportHeight+'px" viewBox="0 0 '+exportWidth+' '+exportHeight+'">'+body+'</svg>';
+    downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-combined-2000x3000.svg");
+  }
   $("exportBtn").addEventListener("click",()=>downloadCanvas(numberedManual(),"paint-by-layer-numbered.png"));$("exportCompositeBtn").addEventListener("click",()=>downloadCanvas(compositeManual(),"paint-by-layer-color.png"));$("exportGuideBtn").addEventListener("click",()=>downloadCanvas(guideCanvas(),"paint-by-layer-color-guide.png"));$("exportManualSvgBtn").addEventListener("click",exportManualSvgs);$("showAllBtn").addEventListener("click",()=>{state.layers.forEach(l=>l.visible=true);renderList();renderManual()});
   $("resetBtn").addEventListener("click",()=>{state.layers=[];state.width=state.height=0;state.reference=null;$("fileInput").value="";$("referenceInput").value="";$("referenceStatus").textContent="Not added. This image will not be numbered.";renderList();renderManual();auto.image=null;auto.inks=[];auto.facets=null;auto.processed=false;$("autoFileInput").value="";$("separateBtn").disabled=true;$("exportAllSvgBtn").disabled=true;$("exportCompositeSvgBtn").disabled=true;$("exportPngBtn").disabled=true;$("exportPaletteBtn").disabled=true;$("exportTransferSvgBtn").disabled=true;$("autoCanvas").classList.remove("ready");$("autoEmpty").hidden=false;$("autoInkList").innerHTML='<p class="empty-state">Your separated colors will appear here.</p>';$("autoInkCount").textContent="0 INKS";$("autoCanvasInfo").textContent="NO IMAGE LOADED"});
   $("fileInput").addEventListener("change",e=>addFiles(e.target.files));$("referenceInput").addEventListener("change",e=>addReference(e.target.files[0]));document.querySelectorAll(".view-btn").forEach(b=>b.addEventListener("click",()=>{state.view=b.dataset.view;document.querySelectorAll(".view-btn").forEach(x=>x.classList.toggle("active",x===b));renderManual()}));
