@@ -313,9 +313,14 @@
     if(!auto.processed)return;
     const selected=$("stageInkFilter").value;
     const paths=buildBoundaryPaths(selected).map(p=>boundaryPathSvg(p,true)).filter(Boolean);
-    const width=auto.width,height=auto.height;
-    const svg='<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><title>Paint by Layer — transfer outline</title><rect width="100%" height="100%" fill="#ffffff"/><g fill="none" stroke="#171713" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">'+paths.map(d=>'<path d="'+d+'"/>').join("")+'</g></svg>';
-    downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-transfer-outline.svg");
+    const exportWidth=2000,exportHeight=3000;
+    const scale=Math.min(exportWidth/auto.width,exportHeight/auto.height);
+    const offsetX=(exportWidth-auto.width*scale)/2;
+    const offsetY=(exportHeight-auto.height*scale)/2;
+    const lineWidth=1.2/scale;
+    const pathMarkup=paths.map(d=>'<path d="'+d+'"/>').join("");
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+exportWidth+'px" height="'+exportHeight+'px" viewBox="0 0 '+exportWidth+' '+exportHeight+'"><title>Paint by Layer — transfer outline</title><rect width="100%" height="100%" fill="#ffffff"/><g transform="translate('+offsetX.toFixed(4)+' '+offsetY.toFixed(4)+') scale('+scale.toFixed(6)+')" fill="none" stroke="#171713" stroke-width="'+lineWidth.toFixed(4)+'" stroke-linecap="round" stroke-linejoin="round">'+pathMarkup+'</g></svg>';
+    downloadBlob(new Blob([svg],{type:"image/svg+xml"}),"paint-by-layer-transfer-2000x3000.svg");
   }
   function exportPalette(){const pad=28,row=58,w=620,h=pad*2+auto.inks.length*row+70,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fbfaf6";x.fillRect(0,0,w,h);x.fillStyle="#171713";x.font="bold 20px Arial";x.fillText("PAINT BY LAYER — INK PALETTE",pad,36);x.fillStyle=auto.baseColor;x.fillRect(pad,52,28,28);x.fillStyle="#171713";x.font="13px Arial";x.fillText("BASE / PAPER  "+auto.baseColor.toUpperCase(),pad+42,71);auto.inks.forEach((ink,i)=>{const y=104+i*row;x.fillStyle=ink.color;x.fillRect(pad,y,34,34);x.strokeStyle="#0002";x.strokeRect(pad,y,34,34);x.fillStyle="#171713";x.font="bold 13px Arial";x.fillText("INK "+String(i+1).padStart(2,"0"),pad+52,y+14);x.font="12px monospace";x.fillStyle="#77746b";x.fillText(ink.color.toUpperCase(),pad+52,y+31)});downloadCanvas(c,"paint-by-layer-palette.png")}
   function exportAutoSvgs(){auto.inks.forEach((ink,i)=>{const paths=traceMask(ink.mask,auto.width,auto.height);downloadBlob(new Blob([svgDoc(paths,auto.width,auto.height,"#000000","Ink "+(i+1)+" film positive")],{type:"image/svg+xml"}),"ink-"+String(i+1).padStart(2,"0")+"-film-positive.svg")})}
