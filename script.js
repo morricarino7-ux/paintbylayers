@@ -130,9 +130,18 @@
   }
   // Trace shared facet boundaries as continuous polylines. Each grid edge is stored once,
   // so adjacent facets cannot create doubled or misaligned outlines.
-  function buildBoundaryPaths(inkFilter){
-    if(!auto.facets)buildFacetMap();
-    const w=auto.width,h=auto.height,labels=auto.facets.labels;
+  function buildBoundaryPaths(inkFilter,useOriginalMasks=false){
+    if(!useOriginalMasks&&!auto.facets)buildFacetMap();
+    const w=auto.width,h=auto.height;
+    let labels;
+    if(useOriginalMasks){
+      labels=new Uint8Array(w*h);
+      labels.fill(auto.inks.length);
+      auto.inks.forEach((ink,index)=>{
+        if(!ink.visible)return;
+        for(let p=0;p<labels.length;p++)if(ink.mask[p])labels[p]=index;
+      });
+    }else labels=auto.facets.labels;
     const selected=inkFilter==="all"?null:Number(inkFilter);
     const horizontal=new Uint8Array(w*(h+1));
     const vertical=new Uint8Array((w+1)*h);
@@ -312,7 +321,7 @@
   function exportTransferSvg(){
     if(!auto.processed)return;
     const selected=$("stageInkFilter").value;
-    const paths=buildBoundaryPaths(selected).map(p=>boundaryPathSvg(p,true)).filter(Boolean);
+    const paths=buildBoundaryPaths(selected,true).map(p=>boundaryPathSvg(p,false)).filter(Boolean);
     const exportWidth=2000,exportHeight=3000;
     const scale=Math.min(exportWidth/auto.width,exportHeight/auto.height);
     const offsetX=(exportWidth-auto.width*scale)/2;
